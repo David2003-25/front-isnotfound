@@ -6,6 +6,8 @@ import { AuthLayout } from './layouts/AuthLayout';
 import { ProtectedRoute } from './routes/ProtectedRoute';
 import { LoginView } from './features/auth/LoginView';
 import { useToast } from './hooks/useToast';
+import { ConfiguracionView } from './features/configuracion/ConfiguracionView';
+import { ConfiguracionSectionView } from './features/configuracion/ConfiguracionSectionView';
 import { UsuariosView } from './features/usuarios/UsuariosView';
 import { RolesView } from './features/usuarios/RolesView';
 import { ReportesView } from './features/reportes/ReportesView';
@@ -95,8 +97,13 @@ export function App() {
                       <Route path="/configuracion/categorias" element={<ProtectedRoute module="PRODUCTOS"><MaestroCatalogoView key="categoria" /></ProtectedRoute>} />
                       <Route path="/configuracion/unidades" element={<ProtectedRoute module="PRODUCTOS"><MaestroCatalogoView key="unidad" unidad /></ProtectedRoute>} />
                       <Route path="/usuarios" element={<ProtectedRoute module="USUARIOS"><UsuariosView /></ProtectedRoute>} />
+                      <Route path="/configuracion" element={<ProtectedRoute anyModules={["EMPRESA","USUARIOS","PRODUCTOS"]}><ConfiguracionView /></ProtectedRoute>} />
                       <Route path="/configuracion/roles" element={<ProtectedRoute module="USUARIOS"><RolesView /></ProtectedRoute>} />
                       <Route path="/reportes/auditoria" element={<ProtectedRoute module="USUARIOS"><AuditoriaView /></ProtectedRoute>} />
+                      <Route path="/configuracion/empresa" element={<ProtectedRoute module="EMPRESA"><ConfiguracionSectionView section="Empresa" /></ProtectedRoute>} />
+                      <Route path="/configuracion/sucursales" element={<ProtectedRoute module="EMPRESA"><ConfiguracionSectionView section="Sucursales" /></ProtectedRoute>} />
+                      <Route path="/configuracion/almacenes" element={<ProtectedRoute module="EMPRESA"><ConfiguracionSectionView section="Almacenes" /></ProtectedRoute>} />
+                      <Route path="/configuracion/series" element={<ProtectedRoute module="EMPRESA"><ConfiguracionSectionView section="Series" /></ProtectedRoute>} />
                       <Route path="*" element={<DemoPage title="Página no encontrada (404)" />} />
                     </Routes>
                   </MainLayout>

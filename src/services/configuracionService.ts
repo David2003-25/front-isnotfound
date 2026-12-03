@@ -1,0 +1,6 @@
+import { httpClient } from './httpClient';
+import type { CrearSucursal, ActualizarSucursal, CrearAlmacen, ActualizarAlmacen, CrearSerie, Serie } from '../types/configuracion';
+const cambiarEstado=(recurso:string,id:string,activo:boolean)=>httpClient<void>(`/api/${recurso}/${activo?'activar':'desactivar'}/${id}`,{method:'PATCH'});
+export const sucursalService={crear:(data:CrearSucursal)=>httpClient<void>('/api/sucursal/registrar',{method:'POST',data}),actualizar:(data:ActualizarSucursal)=>httpClient<void>('/api/sucursal/actualizar',{method:'PATCH',data}),cambiarEstado:(id:string,activo:boolean)=>cambiarEstado('sucursal',id,activo)};
+export const almacenService={crear:(data:CrearAlmacen)=>httpClient<void>('/api/almacen/registrar',{method:'POST',data}),actualizar:(data:ActualizarAlmacen)=>httpClient<void>('/api/almacen/actualizar',{method:'PATCH',data}),cambiarEstado:(id:string,activo:boolean)=>cambiarEstado('almacen',id,activo)};
+export const serieService={crear:(data:CrearSerie)=>httpClient<Serie>('/api/serie/registrar',{method:'POST',data}),sustituir:(id:string,data:CrearSerie)=>httpClient<Serie>(`/api/serie/sustituir/${id}`,{method:'POST',data}),cambiarEstado:(id:string,activo:boolean)=>cambiarEstado('serie',id,activo)};

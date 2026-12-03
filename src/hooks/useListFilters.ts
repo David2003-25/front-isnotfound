@@ -1,0 +1,2 @@
+import { useState } from 'react';
+export function useListFilters<T extends {estado:boolean}>(rows:T[],text:(row:T)=>string,sortKey:(row:T)=>string){const [search,onSearch]=useState('');const [status,onStatus]=useState('todos');const [order,onOrder]=useState('asc');const filtered=rows.filter(row=>text(row).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())&&(status==='todos'||row.estado===(status==='activo'))).sort((a,b)=>sortKey(a).localeCompare(sortKey(b),'es',{numeric:true})*(order==='asc'?1:-1));return {filtered,search,onSearch,status,onStatus,order,onOrder}}

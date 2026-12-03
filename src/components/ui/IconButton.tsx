@@ -1,0 +1,2 @@
+import type { ButtonHTMLAttributes, ReactNode } from 'react';
+export function IconButton({label,children,...props}:ButtonHTMLAttributes<HTMLButtonElement>&{label:string;children:ReactNode}) {return <button {...props} type="button" aria-label={label} title={label} className="inline-flex shrink-0 items-center justify-center rounded-lg p-2.5 text-slate-600 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 cursor-pointer">{children}</button>}

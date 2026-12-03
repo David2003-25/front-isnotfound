@@ -1,0 +1,2 @@
+import { useId, type InputHTMLAttributes, type ReactNode } from 'react';
+export function Checkbox({children,...props}:Omit<InputHTMLAttributes<HTMLInputElement>,'type'|'children'>&{children:ReactNode}){const id=useId();return <label htmlFor={id} className="flex items-start gap-3 rounded-lg border border-slate-200 p-3 text-sm"><input {...props} id={id} type="checkbox" className="mt-1 size-4 accent-blue-600"/><span>{children}</span></label>}

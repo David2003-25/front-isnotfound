@@ -1,0 +1,3 @@
+import { useState } from 'react';
+import { useToast } from './useToast';
+export function useEstadoRegistro<T extends {id:string;estado:boolean}>(change:(id:string,activo:boolean)=>Promise<void>,reload:()=>void){const [target,setTarget]=useState<T|null>(null);const [busy,setBusy]=useState(false);const toast=useToast();async function confirm(){if(!target||busy)return;setBusy(true);try{await change(target.id,!target.estado);toast.success(target.estado?'Registro desactivado.':'Registro reactivado.');setTarget(null);reload()}catch(e){toast.error(e instanceof Error?e.message:'No se pudo cambiar el estado.');setTarget(null)}finally{setBusy(false)}}return {target,setTarget,busy,confirm}}

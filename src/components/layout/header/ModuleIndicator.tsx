@@ -1,8 +1,0 @@
-import {useLocation} from 'react-router-dom';
-const labels: Record<string,string> = {
- '/pedidos':'Pedido','/compras':'Compra','/proformas':'Proforma','/ventas':'Venta','/productos':'Productos','/clientes':'Clientes','/proveedores':'Proveedores','/usuarios':'Usuarios',
- '/reportes/stock':'Stock','/reportes/almacenes':'Almacenes','/reportes/kardex':'Kardex','/reportes/auditoria':'Auditoría',
- '/movimientos/gre':'Guías de remisión','/movimientos/traslados':'Traslados','/movimientos/devoluciones':'Devoluciones','/movimientos/ajustes':'Ajustes',
- '/configuracion/empresa':'Empresa','/configuracion/sucursales':'Sucursales','/configuracion/almacenes':'Almacenes','/configuracion/series':'Series','/configuracion/roles':'Roles','/configuracion/categorias':'Categorías','/configuracion/unidades':'Unidades de medida'
-};
-export function ModuleIndicator(){const path=useLocation().pathname.replace(/\/+$/,'');const parts=path.split('/');const base='/'+parts[1];const name=labels[path]??(parts.length===3&&['/pedidos','/compras','/proformas','/ventas','/productos'].includes(base)?(parts[2]==='nuevo'?({ '/pedidos':'Nuevo pedido','/compras':'Nueva compra','/proformas':'Nueva proforma','/ventas':'Nueva venta'} as Record<string,string>)[base]:'Detalle de '+(base==='/productos'?'producto':labels[base].toLowerCase())):undefined);return <div className="min-w-0 flex items-center gap-3">{name&&<><span className="text-[11px] font-medium tracking-wide text-slate-500">MÓDULO</span><span aria-hidden="true" className="h-5 w-px bg-slate-300"/><span aria-current="page" className="truncate text-sm font-semibold text-slate-800 underline decoration-primary underline-offset-4">{name}</span></>}</div>}

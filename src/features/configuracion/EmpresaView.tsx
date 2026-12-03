@@ -1,6 +1,5 @@
 import { PageContainer } from '../../components/layout/PageContainer';
 import { PageToolbar } from '../../components/layout/PageToolbar';
-import { BackLink } from '../../components/layout/BackLink';
 import { useState, type FormEvent } from 'react';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
@@ -22,7 +21,7 @@ export function EmpresaView() {
   const [editing, setEditing] = useState(false);
   return (
     <PageContainer header={
-      <PageToolbar backLink={<BackLink to="/configuracion" label="Volver a Configuración"/>}>
+      <PageToolbar>
         {!editing && <Button type="button" disabled={r.loading || !!r.error || !r.data} onClick={() => setEditing(true)}>Editar empresa</Button>}
       </PageToolbar>
     }>

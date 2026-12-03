@@ -1,0 +1,16 @@
+import {useState} from 'react';
+import {Button} from '../../components/ui/Button';
+import {Input} from '../../components/ui/Input';
+import {QueryState} from '../../components/ui/QueryState';
+import {DataTable} from '../../components/data/DataTable';
+import {StatusBadge} from '../../components/data/StatusBadge';
+import {TableActions} from '../../components/data/TableActions';
+import {EstadoConfirmDialog} from '../../components/data/EstadoConfirmDialog';
+import {RecordFormDialog} from '../../components/forms/RecordFormDialog';
+import {useResource} from '../../hooks/useResource';
+import {useEstadoRegistro} from '../../hooks/useEstadoRegistro';
+import {catalogoService} from '../../services/catalogoService';
+import type {Producto,Presentacion} from '../../types/catalogo';
+const base='/api/producto/presentaciones';
+function PresentacionForm({producto,row,onClose,onSaved}:{producto:Producto;row:Presentacion|null;onClose:()=>void;onSaved:()=>void}){const [nombre,setNombre]=useState(row?.nombre??'');const [cantidad,setCantidad]=useState(String(row?.cantidadPresentacion??''));return <RecordFormDialog submitText={row?'Guardar cambios':'Registrar presentación'} title={row?'Editar presentación':'Nueva presentación'} onClose={onClose} onSaved={onSaved} onSave={()=>{if(!nombre.trim()||!Number.isFinite(Number(cantidad))||Number(cantidad)<=0)throw new Error('Ingresa nombre y equivalencia válida.');return catalogoService.guardar(base,row?{id:row.id,nombre:nombre.trim()}:{productoId:producto.id,nombre:nombre.trim(),cantidadPresentacion:Number(cantidad)},row?.id)}}><Input label="Nombre" value={nombre} required maxLength={100} onChange={e=>setNombre(e.target.value)}/><Input label={`Equivalencia en ${producto.unidadMedidaNombre}`} type="number" min="0.001" step="0.001" required disabled={!!row} value={cantidad} onChange={e=>setCantidad(e.target.value)}/><p className="text-xs text-slate-500">Las presentaciones son informativas y no modifican el inventario.</p></RecordFormDialog>}
+export function PresentacionesPanel({producto}:{producto:Producto}){const resource=useResource<Presentacion[]>(`/api/producto/${producto.id}/presentaciones?soloActivas=false`);const [form,setForm]=useState<Presentacion|null|undefined>(undefined);const estado=useEstadoRegistro((id,activo)=>catalogoService.estado(base,id,activo),resource.reload);return <div className="space-y-3"><div className="flex justify-between items-center"><p className="text-sm text-slate-600">Equivalencias comerciales en la unidad base.</p><Button onClick={()=>setForm(null)} disabled={!producto.estado}>Nueva presentación</Button></div><QueryState {...resource}/>{!resource.loading&&!resource.error&&<DataTable rows={resource.data??[]} columns={[{key:'nombre',label:'Presentación',render:r=>r.nombre},{key:'cantidad',label:'Equivalencia',render:r=>`${r.cantidadPresentacion} ${producto.unidadMedidaNombre}`},{key:'estado',label:'Estado',render:r=><StatusBadge active={r.estado}/>},{key:'acciones',label:'',render:r=><TableActions active={r.estado} onEdit={()=>setForm(r)} onToggle={()=>estado.setTarget(r)}/>}]}/>} {form!==undefined&&<PresentacionForm producto={producto} row={form} onClose={()=>setForm(undefined)} onSaved={resource.reload}/>}<EstadoConfirmDialog target={estado.target} busy={estado.busy} onClose={()=>estado.setTarget(null)} onConfirm={estado.confirm}/></div>}

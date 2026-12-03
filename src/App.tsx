@@ -10,6 +10,9 @@ import { UsuariosView } from './features/usuarios/UsuariosView';
 import { RolesView } from './features/usuarios/RolesView';
 import { ReportesView } from './features/reportes/ReportesView';
 import { AuditoriaView } from './features/reportes/AuditoriaView';
+import { ProductosView } from './features/catalogo/ProductosView';
+import { ProductoDetalleView } from './features/catalogo/ProductoDetalleView';
+import { MaestroCatalogoView } from './features/catalogo/MaestroCatalogoView';
 import { Button } from './components/ui';
 
 // Vista de ejemplo interactiva para probar componentes UI en los módulos
@@ -87,6 +90,10 @@ export function App() {
                     <Routes>
                       <Route path="/" element={<Navigate to="/reportes" replace />} />
                       <Route path="/reportes" element={<ReportesView />} />
+                      <Route path="/productos" element={<ProtectedRoute module="PRODUCTOS"><ProductosView /></ProtectedRoute>} />
+                      <Route path="/productos/:id" element={<ProtectedRoute module="PRODUCTOS"><ProductoDetalleView /></ProtectedRoute>} />
+                      <Route path="/configuracion/categorias" element={<ProtectedRoute module="PRODUCTOS"><MaestroCatalogoView key="categoria" /></ProtectedRoute>} />
+                      <Route path="/configuracion/unidades" element={<ProtectedRoute module="PRODUCTOS"><MaestroCatalogoView key="unidad" unidad /></ProtectedRoute>} />
                       <Route path="/usuarios" element={<ProtectedRoute module="USUARIOS"><UsuariosView /></ProtectedRoute>} />
                       <Route path="/configuracion/roles" element={<ProtectedRoute module="USUARIOS"><RolesView /></ProtectedRoute>} />
                       <Route path="/reportes/auditoria" element={<ProtectedRoute module="USUARIOS"><AuditoriaView /></ProtectedRoute>} />

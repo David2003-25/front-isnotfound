@@ -1,6 +1,7 @@
 import type { ModuloCodigo } from '../types/auth';
 import {
   FileBarChart,
+  Package,
   UserCheck,
   type LucideIcon,
 } from 'lucide-react';
@@ -16,5 +17,6 @@ export interface NavItem {
 
 export const NAVIGATION_ITEMS: NavItem[] = [
   { id: 'reportes', label: 'Reportes', path: '/reportes', icon: FileBarChart },
+  { id: 'productos', module: 'PRODUCTOS', label: 'Productos', path: '/productos', icon: Package },
   { id: 'usuarios', module: 'USUARIOS', label: 'Usuarios', path: '/usuarios', icon: UserCheck },
 ];

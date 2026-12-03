@@ -1,0 +1,99 @@
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
+import { ToastProvider } from './context/ToastContext';
+import { MainLayout } from './layouts/MainLayout';
+import { AuthLayout } from './layouts/AuthLayout';
+import { ProtectedRoute } from './routes/ProtectedRoute';
+import { LoginView } from './features/auth/LoginView';
+import { useToast } from './hooks/useToast';
+import { Button } from './components/ui';
+
+// Vista de ejemplo interactiva para probar componentes UI en los módulos
+const DemoPage = ({ title }: { title: string }) => {
+  const { success, error, warning, info } = useToast();
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-white rounded-xl border border-outline-variant/30 p-6 shadow-xs">
+        <h1 className="text-xl font-semibold text-on-surface mb-2">{title}</h1>
+        <p className="text-sm text-on-surface-variant mb-6">
+          Módulo de {title.toLowerCase()}. Puedes interactuar y probar el sistema de notificaciones y diálogos reutilizables.
+        </p>
+
+        <div className="flex flex-wrap gap-3">
+          <Button
+            size="sm"
+            variant="primary"
+            onClick={() => success('Acción guardada correctamente en el sistema.', 'Éxito')}
+          >
+            Toast Éxito
+          </Button>
+
+          <Button
+            size="sm"
+            variant="danger"
+            onClick={() => error('No se pudo conectar con el endpoint solicitado.', 'Error')}
+          >
+            Toast Error
+          </Button>
+
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => warning('Quedan pocos registros disponibles en inventario.', 'Advertencia')}
+          >
+            Toast Advertencia
+          </Button>
+
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => info('Nuevo reporte generado en segundo plano.', 'Información')}
+          >
+            Toast Información
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export function App() {
+  return (
+    <AuthProvider>
+      <ToastProvider>
+        <BrowserRouter>
+          <Routes>
+            {/* Ruta pública: Login */}
+            <Route
+              path="/login"
+              element={
+                <AuthLayout>
+                  <LoginView />
+                </AuthLayout>
+              }
+            />
+
+            {/* Rutas protegidas: Módulos con MainLayout */}
+            <Route
+              path="/*"
+              element={
+                <ProtectedRoute>
+                  <MainLayout>
+                    <Routes>
+                      <Route path="/" element={<Navigate to="/reportes" replace />} />
+                      <Route path="/reportes" element={<DemoPage title="Reportes" />} />
+                      <Route path="*" element={<DemoPage title="Página no encontrada (404)" />} />
+                    </Routes>
+                  </MainLayout>
+                </ProtectedRoute>
+              }
+            />
+          </Routes>
+        </BrowserRouter>
+      </ToastProvider>
+    </AuthProvider>
+  );
+}
+
+export default App;

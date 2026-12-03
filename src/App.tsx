@@ -1,3 +1,5 @@
+import { ProveedoresView } from './features/compras/ProveedoresView';
+import { DocumentosView, DocumentoDetalleView, DocumentoNuevoView } from './features/compras/DocumentosView';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
@@ -92,10 +94,17 @@ export function App() {
                     <Routes>
                       <Route path="/" element={<Navigate to="/reportes" replace />} />
                       <Route path="/reportes" element={<ReportesView />} />
+                      <Route path="/pedidos/nuevo" element={<ProtectedRoute module="COMPRAS"><DocumentoNuevoView tipo="pedido" /></ProtectedRoute>} />
+                      <Route path="/pedidos/:id" element={<ProtectedRoute module="COMPRAS"><DocumentoDetalleView tipo="pedido" /></ProtectedRoute>} />
+                      <Route path="/pedidos" element={<ProtectedRoute module="COMPRAS"><DocumentosView key="pedido" tipo="pedido" /></ProtectedRoute>} />
+                      <Route path="/compras/nuevo" element={<ProtectedRoute module="COMPRAS"><DocumentoNuevoView tipo="compra" /></ProtectedRoute>} />
+                      <Route path="/compras/:id" element={<ProtectedRoute module="COMPRAS"><DocumentoDetalleView tipo="compra" /></ProtectedRoute>} />
+                      <Route path="/compras" element={<ProtectedRoute module="COMPRAS"><DocumentosView key="compra" tipo="compra" /></ProtectedRoute>} />
                       <Route path="/productos" element={<ProtectedRoute module="PRODUCTOS"><ProductosView /></ProtectedRoute>} />
                       <Route path="/productos/:id" element={<ProtectedRoute module="PRODUCTOS"><ProductoDetalleView /></ProtectedRoute>} />
                       <Route path="/configuracion/categorias" element={<ProtectedRoute module="PRODUCTOS"><MaestroCatalogoView key="categoria" /></ProtectedRoute>} />
                       <Route path="/configuracion/unidades" element={<ProtectedRoute module="PRODUCTOS"><MaestroCatalogoView key="unidad" unidad /></ProtectedRoute>} />
+                      <Route path="/proveedores" element={<ProtectedRoute module="COMPRAS"><ProveedoresView /></ProtectedRoute>} />
                       <Route path="/usuarios" element={<ProtectedRoute module="USUARIOS"><UsuariosView /></ProtectedRoute>} />
                       <Route path="/configuracion" element={<ProtectedRoute anyModules={["EMPRESA","USUARIOS","PRODUCTOS"]}><ConfiguracionView /></ProtectedRoute>} />
                       <Route path="/configuracion/roles" element={<ProtectedRoute module="USUARIOS"><RolesView /></ProtectedRoute>} />

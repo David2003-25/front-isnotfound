@@ -6,6 +6,10 @@ import { AuthLayout } from './layouts/AuthLayout';
 import { ProtectedRoute } from './routes/ProtectedRoute';
 import { LoginView } from './features/auth/LoginView';
 import { useToast } from './hooks/useToast';
+import { UsuariosView } from './features/usuarios/UsuariosView';
+import { RolesView } from './features/usuarios/RolesView';
+import { ReportesView } from './features/reportes/ReportesView';
+import { AuditoriaView } from './features/reportes/AuditoriaView';
 import { Button } from './components/ui';
 
 // Vista de ejemplo interactiva para probar componentes UI en los módulos
@@ -82,7 +86,10 @@ export function App() {
                   <MainLayout>
                     <Routes>
                       <Route path="/" element={<Navigate to="/reportes" replace />} />
-                      <Route path="/reportes" element={<DemoPage title="Reportes" />} />
+                      <Route path="/reportes" element={<ReportesView />} />
+                      <Route path="/usuarios" element={<ProtectedRoute module="USUARIOS"><UsuariosView /></ProtectedRoute>} />
+                      <Route path="/configuracion/roles" element={<ProtectedRoute module="USUARIOS"><RolesView /></ProtectedRoute>} />
+                      <Route path="/reportes/auditoria" element={<ProtectedRoute module="USUARIOS"><AuditoriaView /></ProtectedRoute>} />
                       <Route path="*" element={<DemoPage title="Página no encontrada (404)" />} />
                     </Routes>
                   </MainLayout>

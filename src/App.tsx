@@ -1,3 +1,5 @@
+import { ClientesView } from './features/ventas/ClientesView';
+import { DocumentosVentaView, DocumentoVentaNuevo, DocumentoVentaDetalle } from './features/ventas/DocumentosVentaView';
 import { ProveedoresView } from './features/compras/ProveedoresView';
 import { DocumentosView, DocumentoDetalleView, DocumentoNuevoView } from './features/compras/DocumentosView';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
@@ -100,10 +102,17 @@ export function App() {
                       <Route path="/compras/nuevo" element={<ProtectedRoute module="COMPRAS"><DocumentoNuevoView tipo="compra" /></ProtectedRoute>} />
                       <Route path="/compras/:id" element={<ProtectedRoute module="COMPRAS"><DocumentoDetalleView tipo="compra" /></ProtectedRoute>} />
                       <Route path="/compras" element={<ProtectedRoute module="COMPRAS"><DocumentosView key="compra" tipo="compra" /></ProtectedRoute>} />
+                      <Route path="/proformas/nuevo" element={<ProtectedRoute module="VENTAS"><DocumentoVentaNuevo key="proforma/nuevo" tipo="proforma" /></ProtectedRoute>} />
+<Route path="/proformas/:id" element={<ProtectedRoute module="VENTAS"><DocumentoVentaDetalle key="proforma/:id" tipo="proforma" /></ProtectedRoute>} />
+<Route path="/proformas" element={<ProtectedRoute module="VENTAS"><DocumentosVentaView key="proforma" tipo="proforma" /></ProtectedRoute>} />
+                      <Route path="/ventas/nuevo" element={<ProtectedRoute module="VENTAS"><DocumentoVentaNuevo key="venta/nuevo" tipo="venta" /></ProtectedRoute>} />
+<Route path="/ventas/:id" element={<ProtectedRoute module="VENTAS"><DocumentoVentaDetalle key="venta/:id" tipo="venta" /></ProtectedRoute>} />
+<Route path="/ventas" element={<ProtectedRoute module="VENTAS"><DocumentosVentaView key="venta" tipo="venta" /></ProtectedRoute>} />
                       <Route path="/productos" element={<ProtectedRoute module="PRODUCTOS"><ProductosView /></ProtectedRoute>} />
                       <Route path="/productos/:id" element={<ProtectedRoute module="PRODUCTOS"><ProductoDetalleView /></ProtectedRoute>} />
                       <Route path="/configuracion/categorias" element={<ProtectedRoute module="PRODUCTOS"><MaestroCatalogoView key="categoria" /></ProtectedRoute>} />
                       <Route path="/configuracion/unidades" element={<ProtectedRoute module="PRODUCTOS"><MaestroCatalogoView key="unidad" unidad /></ProtectedRoute>} />
+                      <Route path="/clientes" element={<ProtectedRoute module="VENTAS"><ClientesView /></ProtectedRoute>} />
                       <Route path="/proveedores" element={<ProtectedRoute module="COMPRAS"><ProveedoresView /></ProtectedRoute>} />
                       <Route path="/usuarios" element={<ProtectedRoute module="USUARIOS"><UsuariosView /></ProtectedRoute>} />
                       <Route path="/configuracion" element={<ProtectedRoute anyModules={["EMPRESA","USUARIOS","PRODUCTOS"]}><ConfiguracionView /></ProtectedRoute>} />

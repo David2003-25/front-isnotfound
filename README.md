@@ -1,32 +1,24 @@
-# React + TypeScript + Vite
+# Sistema IsNotFound
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Interfaz web para gestionar usuarios, productos, compras, ventas, almacenes y reportes. Está desarrollada con React, TypeScript y Vite.
 
-Currently, two official plugins are available:
+## Instalación
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. Instala Node.js 24 con npm.
+2. Ejecuta `npm ci` desde la raíz del repositorio.
+3. Crea un archivo `.env` en la raíz e indica la URL del backend. Si el backend se ejecuta en tu equipo en el puerto 8080, usa esta configuración.
 
-## React Compiler
+   ```dotenv
+   VITE_API_BASE_URL=http://localhost:8080
+   ```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+4. Ejecuta `npm run dev` y abre la dirección que muestra Vite. Inicia sesión con una cuenta del backend configurado.
 
-## Expanding the Oxlint configuration
+## Comandos
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+| Comando | Uso |
+| --- | --- |
+| `npm run dev` | Inicia el servidor de desarrollo. |
+| `npm run lint` | Revisa el código con Oxlint. |
+| `npm run build` | Comprueba los tipos y genera la aplicación en `dist/`. |
+| `npm run preview` | Sirve localmente la compilación de `dist/`. |

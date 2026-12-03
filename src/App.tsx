@@ -1,3 +1,6 @@
+import {MovimientosView} from './features/movimientos/MovimientosView';
+import {LogisticaListView} from './features/movimientos/LogisticaListView';
+import {StockView, AlmacenesReporteView,KardexView} from './features/reportes/InventarioView';
 import { ClientesView } from './features/ventas/ClientesView';
 import { DocumentosVentaView, DocumentoVentaNuevo, DocumentoVentaDetalle } from './features/ventas/DocumentosVentaView';
 import { ProveedoresView } from './features/compras/ProveedoresView';
@@ -108,6 +111,14 @@ export function App() {
                       <Route path="/ventas/nuevo" element={<ProtectedRoute module="VENTAS"><DocumentoVentaNuevo key="venta/nuevo" tipo="venta" /></ProtectedRoute>} />
 <Route path="/ventas/:id" element={<ProtectedRoute module="VENTAS"><DocumentoVentaDetalle key="venta/:id" tipo="venta" /></ProtectedRoute>} />
 <Route path="/ventas" element={<ProtectedRoute module="VENTAS"><DocumentosVentaView key="venta" tipo="venta" /></ProtectedRoute>} />
+                      <Route path="/movimientos" element={<ProtectedRoute module="ALMACENES"><MovimientosView /></ProtectedRoute>} />
+                      <Route path="/movimientos/gre" element={<ProtectedRoute module="ALMACENES"><LogisticaListView key="gre" kind="gre"/></ProtectedRoute>} />
+                      <Route path="/movimientos/traslados" element={<ProtectedRoute module="ALMACENES"><LogisticaListView key="traslado" kind="traslado"/></ProtectedRoute>} />
+                      <Route path="/movimientos/devoluciones" element={<ProtectedRoute module="ALMACENES"><LogisticaListView key="devolucion" kind="devolucion"/></ProtectedRoute>} />
+                      <Route path="/movimientos/ajustes" element={<ProtectedRoute module="ALMACENES"><KardexView key="ajustes" ajustes/></ProtectedRoute>} />
+                      <Route path="/reportes/almacenes" element={<ProtectedRoute module="ALMACENES"><AlmacenesReporteView/></ProtectedRoute>} />
+                      <Route path="/reportes/stock" element={<ProtectedRoute module="ALMACENES"><StockView/></ProtectedRoute>} />
+                      <Route path="/reportes/kardex" element={<ProtectedRoute module="ALMACENES"><KardexView key="kardex"/></ProtectedRoute>} />
                       <Route path="/productos" element={<ProtectedRoute module="PRODUCTOS"><ProductosView /></ProtectedRoute>} />
                       <Route path="/productos/:id" element={<ProtectedRoute module="PRODUCTOS"><ProductoDetalleView /></ProtectedRoute>} />
                       <Route path="/configuracion/categorias" element={<ProtectedRoute module="PRODUCTOS"><MaestroCatalogoView key="categoria" /></ProtectedRoute>} />

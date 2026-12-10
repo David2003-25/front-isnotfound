@@ -1,5 +1,6 @@
-export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || 'http://3.151.151.198:8080').replace(/\/$/, '');
+export const API_BASE_URL = (import.meta.env?.VITE_API_BASE_URL || import.meta.env?.VITE_API_URL || 'http://3.151.151.198:8080').replace(/\/$/, '');
 export const AUTH_EXPIRED_EVENT = 'auth:session-expired';
+export const AUTH_PERMISSIONS_EVENT = 'auth:permissions-changed';
 
 export function resolveAssetUrl(path: string | null | undefined): string | undefined {
   if (!path) return undefined;
@@ -48,9 +49,13 @@ export async function httpClient<T>(endpoint: string, options: RequestOptions = 
     throw new HttpError(0, 'No se pudo conectar con el servidor. Comprueba tu conexión.');
   }
   if (!response.ok) {
-    if (response.status === 401 && authenticated && token && localStorage.getItem('tokenAcceso') === token) {
-      clearStoredSession();
-      window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT));
+    if (token && localStorage.getItem('tokenAcceso') === token) {
+      if (response.status === 401) {
+        clearStoredSession();
+        window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+      } else if (response.status === 403 && endpoint !== '/api/auth/me') {
+        window.dispatchEvent(new Event(AUTH_PERMISSIONS_EVENT));
+      }
     }
     const payload = await response.json().catch(() => null);
     const messages: Record<number, string> = {

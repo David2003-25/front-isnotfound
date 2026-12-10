@@ -1,6 +1,8 @@
 import type { ImportesLineaRequest, Moneda } from './comercial';
 
-export interface Proveedor {id:string;tipoDocumento:string;numeroDocumento:string;razonSocial:string;nombreComercial:string|null;correoElectronico:string|null;telefono:string|null;pais:string|null;direccion:string|null;contacto:string|null;estado:boolean}
+export interface Proveedor {id:string;tipoDocumento:string|null;numeroDocumento:string|null;razonSocial:string;nombreComercial:string|null;correoElectronico:string|null;telefono:string|null;pais:string|null;direccion:string|null;contacto:string|null;estado:boolean}
+export type CrearProveedorRequest = Omit<Proveedor, 'id' | 'estado' | 'tipoDocumento' | 'numeroDocumento'> & { tipoDocumento:string; numeroDocumento:string };
+export type ActualizarProveedorRequest = Partial<Omit<CrearProveedorRequest, 'tipoDocumento'>> & { id:string };
 export interface DetalleComercial {id:string;productoProveedorId:string;productoId:string;codigoProducto:string;productoNombre:string;unidadBase:string;cantidad:number;precioUnitario:number;descuento:number;total:number}
 interface AbastecimientoResponse {
   id: string;

@@ -171,15 +171,20 @@ test('alta de producto exige un enum exacto y comienza sin valor tributario', ()
   }
 });
 
-test('edición de producto conserva la afectación real y no envía el código de producto', () => {
+test('edición de producto conserva la afectación real y omite campos sin cambios', () => {
   const row = { id: 'prod-1', codigoProducto: 'P001', nombre: 'Original', categoriaId: 2, unidadMedidaId: 3, tipoAfectacionIgv: 'INAFECTO', stockMinimo: 2 };
   const draft = initialProductValues(row);
   assert.equal(draft.tipoAfectacionIgv, 'INAFECTO');
-  assert.deepEqual(json(productPayload({ ...draft, nombre: 'Cambió' }, row)), {
-    id: 'prod-1', nombre: 'Cambió', categoriaId: 2, pesoUnitario: null,
-    precioUnitarioVenta: null, tipoAfectacionIgv: 'INAFECTO', stockMinimo: '2',
-  });
+  assert.deepEqual(json(productPayload({ ...draft, nombre: 'Cambió' }, row)), { id: 'prod-1', nombre: 'Cambió' });
   assert.equal(initialProductValues({ ...row, tipoAfectacionIgv: '30' }).tipoAfectacionIgv, '');
+});
+
+test('cambiar el código de un producto con stock conserva el UUID y omite precio y stock', () => {
+  const row = { id: 'prod-1', codigoProducto: 'P001', nombre: 'Original', categoriaId: 2, unidadMedidaId: 3,
+    tipoAfectacionIgv: 'INAFECTO', stockMinimo: 2, stockFisico: 15, precioUnitarioVenta: 90 };
+  const draft = initialProductValues(row);
+  assert.deepEqual(productPayload({ ...draft, codigoProducto: ' sku-015 ' }, row), { id: row.id, codigoProducto: 'SKU-015' });
+  assert.throws(() => productPayload({ ...draft, codigoProducto: 'AB-123456' }, row), /8 caracteres/);
 });
 
 const camposObsoletos = { tasaImpuesto: '0.18', igv: 18, otrosCargos: '3', subtotal: 500 };

@@ -1,3 +1,26 @@
-import { useCallback,useEffect,useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { httpClient } from '../services/httpClient';
-export function useResource<T>(url:string|null) {const [data,setData]=useState<T|null>(null);const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [version,setVersion]=useState(0);const reload=useCallback(()=>setVersion(v=>v+1),[]);useEffect(()=>{const c=new AbortController();setData(null);setError('');setLoading(!!url);if(url)void httpClient<T>(url,{signal:c.signal}).then(x=>{if(!c.signal.aborted)setData(x)}).catch((e:unknown)=>{if(!c.signal.aborted)setError(e instanceof Error?e.message:'Error de consulta')}).finally(()=>{if(!c.signal.aborted)setLoading(false)});return ()=>c.abort()},[url,version]);return {data,loading,error,reload};}
+
+const loadUrl = <T,>(url: string, signal: AbortSignal) => httpClient<T>(url, { signal });
+
+export function useResource<T>(key: string | null, load: (key: string, signal: AbortSignal) => Promise<T> = loadUrl) {
+  const [version, setVersion] = useState(0);
+  const [result, setResult] = useState<{ key: string; version: number; data: T | null; error: string } | null>(null);
+  const reload = useCallback(() => setVersion(current => current + 1), []);
+
+  useEffect(() => {
+    if (!key) return;
+    const controller = new AbortController();
+    void load(key, controller.signal).then(data => {
+      if (!controller.signal.aborted) setResult({ key, version, data, error: '' });
+    }).catch((error: unknown) => {
+      if (!controller.signal.aborted) {
+        setResult({ key, version, data: null, error: error instanceof Error ? error.message : 'Error de consulta' });
+      }
+    });
+    return () => controller.abort();
+  }, [key, load, version]);
+
+  const current = result && result.key === key && result.version === version ? result : null;
+  return { data: current?.data ?? null, error: current?.error ?? '', loading: !!key && !current, reload };
+}

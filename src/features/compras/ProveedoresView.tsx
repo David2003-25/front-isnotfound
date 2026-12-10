@@ -20,9 +20,12 @@ import { QueryState } from '../../components/ui/QueryState';
 import { useResource } from '../../hooks/useResource';
 import { useEstadoRegistro } from '../../hooks/useEstadoRegistro';
 import { comprasService } from '../../services/comprasService';
+import { HttpError } from '../../services/httpClient';
+import { camposModificados } from '../../utils/identificadores';
 import type { Proveedor } from '../../types/compras';
-import { esTipoDocumentoProveedor, tiposDocumentoProveedor } from './documentoProveedor';
+import { esTipoDocumentoProveedor, esTipoRuc, tiposDocumentoProveedor, validarDocumentoProveedor } from './documentoProveedor';
 const fields = [['tipoDocumento', 'Tipo de documento', 20], ['numeroDocumento', 'Número de documento', 20], ['razonSocial', 'Razón social', 255], ['nombreComercial', 'Nombre comercial', 255], ['correoElectronico', 'Correo electrónico', 255], ['telefono', 'Teléfono', 20], ['pais', 'País', 50], ['direccion', 'Dirección', 255], ['contacto', 'Contacto', 100]] as const;
+type FieldKey = (typeof fields)[number][0];
 function ProveedorForm({
     record,
     onClose,
@@ -32,32 +35,34 @@ function ProveedorForm({
     onClose: () => void;
     onSaved: () => void;
 }) {
-    const initialValues = Object.fromEntries(
+    const [initialValues] = useState(() => Object.fromEntries(
         fields.map(([key]) => [
             key,
             record ? (record[key] ?? '') : (key === 'tipoDocumento' ? tiposDocumentoProveedor[0].value : ''),
         ])
-    );
+    ) as Record<FieldKey, string>);
 
-    const [values, setValues] = useState(() => initialValues);
+    const [values, setValues] = useState(initialValues);
+    const [documentoDuplicado, setDocumentoDuplicado] = useState(false);
+    const cambiaDocumento = values.numeroDocumento !== initialValues.numeroDocumento;
+    const legadoSinTipo = !!record && !record.tipoDocumento?.trim();
 
     const dirty = fields.some(
         ([key]) => values[key] !== initialValues[key]
     );
 
     function renderField(
-        key: (typeof fields)[number][0],
+        key: FieldKey,
         placeholder: string,
         className = ''
     ) {
         const field = fields.find(([k]) => k === key)!;
         const [, label, maxLength] = field;
 
-        const required = [
-            'tipoDocumento',
-            'numeroDocumento',
-            'razonSocial',
-        ].includes(key);
+        const documento = key === 'numeroDocumento';
+        const validarNumero = documento && (!record || cambiaDocumento);
+        const ruc = documento && esTipoRuc(values.tipoDocumento);
+        const required = key === 'razonSocial' || validarNumero;
 
         return (
             <div className={`min-w-0 ${className}`}>
@@ -65,10 +70,13 @@ function ProveedorForm({
                     id={`proveedor-${key}`}
                     label={key === 'contacto' ? 'Persona de contacto' : label}
                     placeholder={placeholder}
-                    maxLength={maxLength}
+                    maxLength={ruc && validarNumero ? 11 : maxLength}
                     required={required}
-                    disabled={!!record && key === 'numeroDocumento'}
-                    readOnly={!!record && key === 'tipoDocumento'}
+                    readOnly={documento && legadoSinTipo}
+                    inputMode={ruc ? 'numeric' : undefined}
+                    pattern={ruc && validarNumero ? '[0-9]{11}' : undefined}
+                    title={ruc && validarNumero ? 'Debe contener 11 dígitos' : undefined}
+                    aria-invalid={documento && documentoDuplicado || undefined}
                     type={
                         key === 'correoElectronico'
                             ? 'email'
@@ -77,42 +85,36 @@ function ProveedorForm({
                                 : 'text'
                     }
                     value={values[key]}
-                    onChange={e =>
-                        setValues(previous => ({
-                            ...previous,
-                            [key]: e.target.value,
-                        }))
-                    }
+                    onChange={e => {
+                        if (documento) setDocumentoDuplicado(false);
+                        setValues(previous => ({ ...previous, [key]: e.target.value }));
+                    }}
                 />
+                {documento && record && cambiaDocumento && <button type="button"
+                    className="mt-1 text-xs font-medium text-primary hover:underline" onClick={() => {
+                        setDocumentoDuplicado(false);
+                        setValues(previous => ({ ...previous, numeroDocumento: initialValues.numeroDocumento }));
+                    }}>Restablecer documento original</button>}
             </div>
         );
     }
 
     async function save() {
-        const data = Object.fromEntries(
-            fields
-                .filter(
-                    ([key]) =>
-                        !record ||
-                        !['tipoDocumento', 'numeroDocumento'].includes(key)
-                )
-                .map(([key]) => [key, values[key].trim()])
-        );
-
-        if (
-            !values.razonSocial.trim() ||
-            (!record && (!values.tipoDocumento.trim() || !values.numeroDocumento.trim()))
-        ) {
-            throw new Error(
-                'Completa los campos obligatorios del proveedor.'
-            );
-        }
-
-        if (!record && !esTipoDocumentoProveedor(data.tipoDocumento)) {
+        const { tipoDocumento, numeroDocumento, ...data } = Object.fromEntries(
+            fields.map(([key]) => [key, values[key].trim()])
+        ) as Record<FieldKey, string>;
+        if (!data.razonSocial) throw new Error('La razón social es obligatoria.');
+        if (!record && !esTipoDocumentoProveedor(tipoDocumento)) {
             throw new Error('Selecciona un tipo de documento válido.');
         }
-
-        return comprasService.guardarProveedor(data, record?.id);
+        const documento = !record || cambiaDocumento ? validarDocumentoProveedor(record ? record.tipoDocumento : tipoDocumento, numeroDocumento) : undefined;
+        try {
+            if (record) await comprasService.actualizarProveedor({ ...camposModificados(initialValues, data), id: record.id, numeroDocumento: documento });
+            else await comprasService.crearProveedor({ ...data, tipoDocumento, numeroDocumento: documento ?? '' });
+        } catch (error) {
+            if (error instanceof HttpError && error.status === 409) setDocumentoDuplicado(true);
+            throw error;
+        }
     }
 
     return (
@@ -132,18 +134,23 @@ function ProveedorForm({
                 compact
             >
                 {/* Primera fila */}
-                {record ? renderField('tipoDocumento', '') : (
-                    <UnderlineSelect
-                        id="proveedor-tipoDocumento"
-                        label="Tipo de documento"
-                        required
-                        value={values.tipoDocumento}
-                        options={tiposDocumentoProveedor}
-                        onChange={e => setValues(previous => ({ ...previous, tipoDocumento: e.target.value }))}
-                    />
-                )}
+                <UnderlineSelect
+                    id="proveedor-tipoDocumento"
+                    label="Tipo de documento"
+                    required={!record}
+                    disabled={!!record}
+                    value={values.tipoDocumento}
+                    options={record ? [{ value: values.tipoDocumento, label: values.tipoDocumento || 'Sin tipo registrado' }] : tiposDocumentoProveedor}
+                    onChange={e => {
+                        setDocumentoDuplicado(false);
+                        setValues(previous => ({ ...previous, tipoDocumento: e.target.value }));
+                    }}
+                />
                 {renderField('numeroDocumento', 'Ingresar documento')}
                 {renderField('pais', 'Ej. Perú, China')}
+                {legadoSinTipo && <p className="text-xs text-slate-500 sm:col-span-3">
+                    Se necesita un tipo de documento registrado para corregir el número.
+                </p>}
 
                 {/* Segunda fila */}
                 <div className="grid grid-cols-1 gap-x-5 gap-y-3 sm:col-span-3 sm:grid-cols-2">

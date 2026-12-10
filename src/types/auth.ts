@@ -1,3 +1,5 @@
+import type { Modulo } from './seguridad';
+
 export type ModuloCodigo = 'EMPRESA' | 'USUARIOS' | 'PRODUCTOS' | 'ALMACENES' | 'COMPRAS' | 'VENTAS' | 'NOTIFICACIONES';
 
 export interface UsuarioSesion {
@@ -7,7 +9,7 @@ export interface UsuarioSesion {
   sucursalId: string;
   sucursalNombre: string;
   rol: { nombre: string };
-  modulos: { id: string; codigo: ModuloCodigo; nombre: string }[];
+  modulos: Modulo[];
 }
 
 export interface LoginResponse {

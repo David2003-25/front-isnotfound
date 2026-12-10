@@ -18,7 +18,7 @@ export const authService = {
   },
 
   async me(signal?: AbortSignal): Promise<UsuarioSesion> {
-    const usuario = await httpClient<UsuarioSesion>('/api/auth/me', { signal });
+    const usuario = await httpClient<UsuarioSesion>('/api/auth/me', { signal, cache: 'no-store' });
     if (!usuario.sucursalId) throw new Error('La sesión no tiene una sucursal asignada.');
     return usuario;
   },

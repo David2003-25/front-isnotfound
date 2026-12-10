@@ -19,7 +19,9 @@ import { Select } from '../../components/ui/Select';
 import { useEstadoRegistro } from '../../hooks/useEstadoRegistro';
 import { useResource } from '../../hooks/useResource';
 import { ventasService } from '../../services/ventasService';
+import { HttpError } from '../../services/httpClient';
 import type { Cliente } from '../../types/ventas';
+import { camposModificados, esRucValido } from '../../utils/identificadores';
 
 const fields = [
   ['ruc', 'RUC', 11, '11 dígitos'],
@@ -37,9 +39,11 @@ type FieldKey = typeof fields[number][0];
 const fieldByKey = Object.fromEntries(fields.map(([key, ...configuration]) => [key, configuration]));
 
 function ClienteForm({ record, onClose, onSaved }: { record: Cliente | null; onClose: () => void; onSaved: () => void }) {
-  const [initial] = useState(() => Object.fromEntries(fields.map(([key]) => [key, record?.[key] ?? ''])));
+  const [initial] = useState(() => Object.fromEntries(fields.map(([key]) => [key, record?.[key] ?? ''])) as Record<FieldKey, string>);
   const [values, setValues] = useState(initial);
+  const [rucDuplicado, setRucDuplicado] = useState(false);
   const dirty = fields.some(([key]) => values[key] !== initial[key]);
+  const cambiaRuc = values.ruc !== initial.ruc;
 
   function field(key: FieldKey, wide = false) {
     const [label, limit, placeholder] = fieldByKey[key];
@@ -54,8 +58,8 @@ function ClienteForm({ record, onClose, onSaved }: { record: Cliente | null; onC
           label={label}
           counter={isRuc ? limit : undefined}
           maxLength={numeric ? undefined : limit}
-          required={isRuc || key === 'razonSocial'}
-          disabled={!!record && isRuc}
+          required={(isRuc && (!record || cambiaRuc)) || key === 'razonSocial'}
+          aria-invalid={isRuc && rucDuplicado || undefined}
           type={key === 'correoElectronico' ? 'email' : key === 'telefono' ? 'tel' : 'text'}
           inputMode={numeric ? 'numeric' : undefined}
           pattern={validateLength ? `[0-9]{${limit}}` : undefined}
@@ -64,17 +68,30 @@ function ClienteForm({ record, onClose, onSaved }: { record: Cliente | null; onC
           value={values[key]}
           onChange={event => {
             const value = event.currentTarget.value;
+            if (isRuc) setRucDuplicado(false);
             setValues(current => ({ ...current, [key]: numeric ? value.replace(/\D/g, '').slice(0, limit) : value }));
           }}
         />
+        {isRuc && record && cambiaRuc && <button type="button"
+          className="mt-1 text-xs font-medium text-primary hover:underline" onClick={() => {
+            setRucDuplicado(false);
+            setValues(current => ({ ...current, ruc: initial.ruc }));
+          }}>Restablecer RUC original</button>}
       </div>
     );
   }
 
-  function save() {
+  async function save() {
     if (!values.razonSocial.trim()) throw new Error('La razón social es obligatoria.');
-    const data = Object.fromEntries(fields.filter(([key]) => !record || key !== 'ruc').map(([key]) => [key, values[key].trim()]));
-    return ventasService.guardarCliente(data, record?.id);
+    const { ruc, ...data } = Object.fromEntries(fields.map(([key]) => [key, values[key].trim()])) as Record<FieldKey, string>;
+    if ((!record || cambiaRuc) && !esRucValido(ruc)) throw new Error('El RUC debe contener exactamente 11 dígitos.');
+    try {
+      if (record) await ventasService.actualizarCliente({ ...camposModificados(initial, data), id: record.id, ruc: cambiaRuc ? ruc : undefined });
+      else await ventasService.crearCliente({ ...data, ruc });
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 409) setRucDuplicado(true);
+      throw error;
+    }
   }
 
   return (

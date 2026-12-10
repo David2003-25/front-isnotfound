@@ -14,7 +14,7 @@ export function UnderlineInput({ label, counter, id, required, value, className 
         id={inputId}
         value={value}
         required={required}
-        className={`block h-8 w-full min-w-0 rounded-none border-0 border-b border-slate-300 bg-transparent px-0 py-1 text-[13px] leading-5 text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-0 focus:shadow-[0_1px_0_#2563eb] disabled:cursor-not-allowed disabled:border-dashed disabled:text-slate-500 ${className}`}
+        className={`block h-8 w-full min-w-0 rounded-none border-0 border-b border-slate-300 bg-transparent px-0 py-1 text-[13px] leading-5 text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-0 focus:shadow-[0_1px_0_#2563eb] aria-invalid:!border-rose-500 aria-invalid:focus:!shadow-[0_1px_0_#f43f5e] disabled:cursor-not-allowed disabled:border-dashed disabled:text-slate-500 ${className}`}
       />;
 
   if (!label) return input;

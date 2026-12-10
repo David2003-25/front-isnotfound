@@ -1,4 +1,4 @@
-import {AdvancedFilters,optionsFrom} from '../../components/layout/AdvancedFilters';
+import { AdvancedFilters } from '../../components/layout/AdvancedFilters';
 import {useAuth} from '../../context/AuthContext';
 import { useState } from 'react';
 import { Bell, Eye, EyeOff, LayoutGrid, Plus } from 'lucide-react';
@@ -23,6 +23,11 @@ import { useResource } from '../../hooks/useResource';
 import { useListFilters } from '../../hooks/useListFilters';
 import { useEstadoRegistro } from '../../hooks/useEstadoRegistro';
 import { usuarioService } from '../../services/seguridadService';
+import { sucursalesActivasUrl, sucursalesEmpresaUrl } from '../../services/rutasAdministrativas';
+import { puedeDelegar } from '../../utils/delegacion';
+import { deSucursal, opcionesSucursales } from '../configuracion/sucursales';
+import { actualizarUsuarioPayload, inicializarUsuario } from './usuarioFormulario';
+import type { Sucursal } from '../../types/configuracion';
 import type { Usuario, UsuarioDatos, Rol, Modulo } from '../../types/seguridad';
 
 function PasswordFields({
@@ -131,23 +136,20 @@ function validarPassword(password:string,confirm:string){if(password!==confirm)t
 function UsuarioForm({
   row,
   roles,
+  sucursales,
   onClose,
   onSaved,
 }: {
   row: Usuario | null;
   roles: Rol[];
+  sucursales: readonly Sucursal[];
   onClose: () => void;
   onSaved: () => void;
 }) {
   const { usuario } = useAuth();
 
-  const initialValues: UsuarioDatos = {
-    nombre: row?.nombre ?? '',
-    apellido: row?.apellido ?? '',
-    correo: row?.correo ?? '',
-    rolId: row?.rolId ?? '',
-    sucursalId: usuario?.sucursalId ?? '',
-  };
+  const [initialValues] = useState(() => inicializarUsuario(row,
+    sucursales.some(sucursal => sucursal.id === usuario?.sucursalId) ? (usuario?.sucursalId ?? '') : ''));
 
   const [draft, setDraft] =
     useState<UsuarioDatos>(initialValues);
@@ -165,6 +167,16 @@ function UsuarioForm({
       ...d,
       [key]: value,
     }));
+  const cambiaSucursal = row && draft.sucursalId !== row.sucursalId;
+  const sucursalOptions = opcionesSucursales(sucursales, 'Seleccionar sucursal');
+  if (row && !sucursales.some(sucursal => sucursal.id === row.sucursalId)) {
+    sucursalOptions.push({ value: row.sucursalId, label: `${row.sucursalNombre} (actual)` });
+  }
+  const asignables = roles.filter(role => Array.isArray(role.modulos) && puedeDelegar(usuario?.modulos ?? [], role.modulos));
+  const roleOptions = [{ value: '', label: 'Seleccionar rol' }, ...asignables.map(role => ({ value: role.id, label: role.nombre }))];
+  if (row && !asignables.some(role => role.id === row.rolId)) {
+    roleOptions.push({ value: row.rolId, label: row.rolNombre });
+  }
 
   async function save() {
     const data = {
@@ -186,16 +198,13 @@ function UsuarioForm({
       );
     }
 
-    if (row) {
-      return usuarioService.actualizar({
-        ...data,
-        usuarioId: row.id,
-        ...(data.sucursalId === row.sucursalId
-          ? { sucursalId: undefined }
-          : {}),
-      });
+    if ((!row || cambiaSucursal) && !sucursales.some(sucursal => sucursal.id === data.sucursalId)) {
+      throw new Error('Selecciona una sucursal activa.');
     }
-
+    if ((!row || data.rolId !== row.rolId) && !asignables.some(role => role.id === data.rolId)) {
+      throw new Error('Selecciona un rol cuyos módulos puedas delegar.');
+    }
+    if (row) return usuarioService.actualizar(actualizarUsuarioPayload(row, data));
     validarPassword(password, confirm);
 
     return usuarioService.crear({
@@ -257,14 +266,13 @@ function UsuarioForm({
           searchable
           value={draft.rolId}
           onChange={e => set('rolId', e.target.value)}
-          options={[
-            { value: '', label: 'Seleccionar rol' },
-            ...roles.map(r => ({
-              value: r.id,
-              label: r.nombre,
-            })),
-          ]}
+          options={roleOptions}
         />
+        <UnderlineSelect id="usuario-sucursal" label="Sucursal" required searchable value={draft.sucursalId}
+          options={sucursalOptions} onChange={e => set('sucursalId', e.target.value)}/>
+        {cambiaSucursal && <p role="status" className="self-end text-xs text-amber-800">
+          Cambiar de sucursal cerrará las sesiones activas de este usuario.
+        </p>}
       </ModalFormSection>
 
       {!row && (
@@ -399,8 +407,10 @@ function ModulosUsuario({ user, roles, loading, error, onRetry }: {
 export function UsuariosView() {
   const r = useResource<Usuario[]>('/api/usuario/listarTodo');
   const roles = useResource<Rol[]>('/api/rol/listarTodo');
+  const sucursales = useResource<Sucursal[]>(sucursalesEmpresaUrl);
+  const activas = useResource<Sucursal[]>(sucursalesActivasUrl);
 
-  const { usuario } = useAuth();
+  const { usuario, refreshPermissions } = useAuth();
 
   const [form, setForm] = useState<{
     row: Usuario | null;
@@ -409,9 +419,10 @@ export function UsuariosView() {
   const [details, setDetails] = useState<Usuario | null>(null);
   const [password, setPassword] = useState<Usuario | null>(null);
   const [role, setRole] = useState('');
+  const [sucursalId, setSucursalId] = useState('');
 
   const { filtered, ...filters } = useListFilters(
-    (r.data ?? []).filter(u => !role || u.rolNombre === role),
+    deSucursal(r.data ?? [], sucursalId).filter(u => !role || u.rolId === role),
     u =>
       [
         u.nombre,
@@ -424,14 +435,22 @@ export function UsuariosView() {
   );
 
   const estado = useEstadoRegistro<Usuario>(
-    usuarioService.cambiarEstado,
+    async (id, active) => {
+      await usuarioService.cambiarEstado(id, active);
+      if (id === usuario?.id) refreshPermissions(true);
+    },
     r.reload
   );
 
   const roleList = Array.isArray(roles.data) && roles.data.every(role =>
     role && typeof role.id === 'string' && !!role.id.trim() && typeof role.nombre === 'string'
   ) ? roles.data : null;
-  const ready = !!roleList && !!usuario?.sucursalId;
+  const branches = activas.data?.filter(sucursal => sucursal.estado);
+  const ready = !!roleList && !!branches && !!usuario?.sucursalId;
+  function reloadUsuarios() {
+    r.reload();
+    refreshPermissions(true);
+  }
 
   return (
     <PageContainer
@@ -443,19 +462,21 @@ export function UsuariosView() {
               onReload={() => {
                 r.reload();
                 roles.reload();
+                sucursales.reload();
+                activas.reload();
                 setRole('');
+                setSucursalId('');
               }}
             >
-              <AdvancedFilters count={role ? 1 : 0}>
+              <AdvancedFilters count={Number(!!role) + Number(!!sucursalId)}>
                 <Select
                   label="Rol"
                   value={role}
                   onChange={e => setRole(e.target.value)}
-                  options={optionsFrom(
-                    (roleList ?? []).map(r => r.nombre),
-                    'Todos'
-                  )}
+                  options={[{ value: '', label: 'Todos' }, ...(roleList ?? []).map(rol => ({ value: rol.id, label: rol.nombre }))]}
                 />
+                <Select label="Sucursal" searchable value={sucursalId} onChange={e => setSucursalId(e.target.value)}
+                  options={opcionesSucursales(sucursales.data ?? [], 'Todas las sucursales')}/>
               </AdvancedFilters>
             </ListFilters>
           }
@@ -471,6 +492,8 @@ export function UsuariosView() {
       }
     >
       <QueryState {...roles} />
+      <QueryState {...sucursales} />
+      <QueryState {...activas} />
 
       {r.loading || r.error ? (
         <QueryState {...r} />
@@ -515,6 +538,11 @@ export function UsuariosView() {
                   </div>
                 </div>
               ),
+            },
+            {
+              key: 'sucursal',
+              label: 'Sucursal',
+              render: u => u.sucursalNombre,
             },
             {
               key: 'estado',
@@ -567,8 +595,9 @@ export function UsuariosView() {
         <UsuarioForm
           row={form.row}
           roles={roleList ?? []}
+          sucursales={branches ?? []}
           onClose={() => setForm(null)}
-          onSaved={r.reload}
+          onSaved={reloadUsuarios}
         />
       )}
 
@@ -618,7 +647,7 @@ export function UsuariosView() {
         <PasswordDialog
           row={password}
           onClose={() => setPassword(null)}
-          onSaved={r.reload}
+          onSaved={reloadUsuarios}
         />
       )}
 

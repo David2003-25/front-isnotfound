@@ -7,10 +7,10 @@ import { useToast } from '../../hooks/useToast';
 import { useFormNavigationGuard } from '../../hooks/useFormNavigationGuard';
 import type { DialogProps } from '../../types/ui.types';
 
-export function RecordFormDialog({title, description, submitText, onClose, onSave, onSaved, children, compact = false, maxWidth = 'xl', dirty,
+export function RecordFormDialog<T>({title, description, submitText, onClose, onSave, onSaved, children, compact = false, maxWidth = 'xl', dirty,
   guardNavigation = false, showRequiredLegend, canSubmit = true}: {
   title: string; description?: string; submitText?: string; onClose: () => void;
-  onSave: () => Promise<unknown>; onSaved: () => void; children: ReactNode;
+  onSave: () => Promise<T>; onSaved: (result: T) => void; children: ReactNode;
   compact?: boolean; maxWidth?: DialogProps['maxWidth']; dirty: boolean;
   guardNavigation?: boolean; showRequiredLegend?: boolean; canSubmit?: boolean;
 }) {
@@ -38,9 +38,9 @@ export function RecordFormDialog({title, description, submitText, onClose, onSav
     setBusy(true);
     setError('');
     try {
-      await onSave();
+      const result = await onSave();
       toast.success('Registro guardado correctamente.');
-      onSaved();
+      onSaved(result);
       close();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo guardar.');

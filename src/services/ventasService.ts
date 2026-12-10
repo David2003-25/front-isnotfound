@@ -1,10 +1,11 @@
-import {httpClient} from './httpClient';
-import type { Comprobante, CrearProformaRequest, NotaCreditoRequest, NotaDebitoRequest, ProformaResponse, RegistrarVentaRequest, VentaResponse } from '../types/ventas';
-import { proformaPayload, ventaPayload } from './solicitudesComerciales';
-import { esPdfDocumento } from './pdfDocumento';
+import {httpClient} from './httpClient.ts';
+import type { ActualizarClienteRequest, Comprobante, CrearClienteRequest, CrearProformaRequest, NotaCreditoRequest, NotaDebitoRequest, ProformaResponse, RegistrarVentaRequest, VentaResponse } from '../types/ventas';
+import { proformaPayload, ventaPayload } from './solicitudesComerciales.ts';
+import { esPdfDocumento } from './pdfDocumento.ts';
 export type TipoVenta='proforma'|'venta';
 export const ventasService={
- guardarCliente:(data:unknown,id?:string)=>httpClient<void>(`/api/cliente/${id?'actualizar':'registrar'}`,{method:id?'PATCH':'POST',data:id?{...data as object,id}:data}),
+ crearCliente:(data:CrearClienteRequest)=>httpClient<void>('/api/cliente/registrar',{method:'POST',data}),
+ actualizarCliente:(data:ActualizarClienteRequest)=>httpClient<void>('/api/cliente/actualizar',{method:'PATCH',data}),
  estadoCliente:(id:string,activo:boolean)=>httpClient<void>(`/api/cliente/${activo?'activar':'desactivar'}/${id}`,{method:'PATCH'}),
  crearProforma: (data: CrearProformaRequest) =>
    httpClient<ProformaResponse>('/api/proforma/crear', { method: 'POST', data: proformaPayload(data) }),

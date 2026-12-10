@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { DocumentInput, DocumentSelect } from '../../components/comercial/DocumentField';
@@ -10,6 +10,7 @@ import { etiquetaAfectacionIgv } from '../../components/comercial/afectacionIgv'
 import { calculateTaxTotals } from '../../components/comercial/calculoImportes';
 import { importeDocumento, opcionesMoneda } from '../../components/comercial/formatoDocumento';
 import { DetailField } from '../../components/data/DetailField';
+import { DatePicker } from '../../components/forms/DatePicker';
 import { DiscardChangesDialog } from '../../components/forms/DiscardChangesDialog';
 import { PageContainer } from '../../components/layout/PageContainer';
 import { Alert } from '../../components/ui/Alert';
@@ -17,6 +18,7 @@ import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { QueryState } from '../../components/ui/QueryState';
 import { useAuth } from '../../context/AuthContext';
+import { useDiaLima } from '../../hooks/useDiaLima';
 import { useFormNavigationGuard } from '../../hooks/useFormNavigationGuard';
 import { useResource } from '../../hooks/useResource';
 import { catalogoService, productosActivosUrl } from '../../services/catalogoService';
@@ -24,10 +26,11 @@ import { ventasService, type TipoVenta } from '../../services/ventasService';
 import type { Producto } from '../../types/catalogo';
 import type { Moneda } from '../../types/comercial';
 import type { Cliente, DocumentoVenta, FormaPago, ItemVenta, ProformaResponse } from '../../types/ventas';
+import { fechaEnRango } from '../../utils/fechas';
 import { esCatalogoVenta, productoSinStock, resolveCatalogoVenta } from './catalogoVenta';
 import { options } from './opciones';
 import { proformaRegistradaValida, ventaRegistradaValida } from './registroComercial';
-import { hoyLima, milisegundosHastaMedianocheLima, vencimientoValido } from './vencimientoProforma';
+import { vencimientoValido } from './vencimientoProforma';
 
 const formasPago = [{ value: 'CONTADO', label: 'Contado' }, { value: 'CREDITO', label: 'Crédito' }];
 const mensajeVencimiento = 'Ingresa una fecha válida, igual o posterior a hoy en Perú.';
@@ -49,14 +52,12 @@ export function VentaForm({ tipo, origin, onRegistered }: {
   const nav = useNavigate();
   const { usuario } = useAuth();
   const saving = useRef(false);
-  const vencimientoInput = useRef<HTMLInputElement>(null);
-  const vencimientoErrorId = useId();
   const [cliente, setCliente] = useState(origin?.clienteId ?? '');
   const [moneda, setMoneda] = useState<Moneda>(origin?.moneda ?? 'PEN');
   const [pago, setPago] = useState<FormaPago>('CONTADO');
   const [venc, setVenc] = useState('');
   const [vencimientoIncompleto, setVencimientoIncompleto] = useState(false);
-  const [reloj, setReloj] = useState(() => new Date());
+  const [hoy, actualizarDia] = useDiaLima(!venta);
   const [obs, setObs] = useState('');
   const [items, setItems] = useState(() => itemsFromProforma(origin));
   const [picker, setPicker] = useState(false);
@@ -80,7 +81,8 @@ export function VentaForm({ tipo, origin, onRegistered }: {
   const selectedClient = clients.data?.find(x => x.id === cliente);
   const general = !clients.loading && !clients.error && !!selectedClient && !!usuario?.sucursalId;
   const ready = general && !!totals && items.length > 0 && !stockIssue;
-  const errorVencimiento = !venta && (vencimientoIncompleto || !vencimientoValido(venc, reloj));
+  const vencimientoFueraDeRango = !venta && !!venc && !fechaEnRango(venc, { min: hoy });
+  const errorVencimiento = !venta && (vencimientoIncompleto || vencimientoFueraDeRango);
   const dirty = cliente !== (origin?.clienteId ?? '') || moneda !== (origin?.moneda ?? 'PEN') || pago !== 'CONTADO'
     || !!venc || vencimientoIncompleto || !!obs || JSON.stringify(items) !== JSON.stringify(itemsFromProforma(origin));
   const { blocked, keepEditing, discardAndLeave, allowNavigation } = useFormNavigationGuard(dirty || (picker && !!catalog && pendingSelection), saving);
@@ -91,30 +93,11 @@ export function VentaForm({ tipo, origin, onRegistered }: {
     if (busy && blocked) keepEditing();
   }, [busy, blocked, keepEditing]);
 
-  useEffect(() => {
-    if (venta) return;
-    let timer: number;
-    function actualizarFecha() {
-      const now = new Date();
-      setReloj(previous => hoyLima(previous) === hoyLima(now) ? previous : now);
-      window.clearTimeout(timer);
-      timer = window.setTimeout(actualizarFecha, milisegundosHastaMedianocheLima(now));
-    }
-    actualizarFecha();
-    window.addEventListener('focus', actualizarFecha);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener('focus', actualizarFecha);
-    };
-  }, [venta]);
-
   function validarVencimiento() {
     if (venta) return true;
     const now = new Date();
-    const incompleto = vencimientoInput.current?.validity.badInput ?? false;
-    setReloj(now);
-    setVencimientoIncompleto(incompleto);
-    return !incompleto && vencimientoValido(venc, now);
+    actualizarDia(now);
+    return !vencimientoIncompleto && vencimientoValido(venc, now);
   }
 
   function reloadCatalog() {
@@ -226,16 +209,9 @@ export function VentaForm({ tipo, origin, onRegistered }: {
               options={clientOptions} onChange={e => setCliente(e.target.value)}/>
             {venta ? <DocumentSelect label="Forma de pago" value={pago} options={formasPago}
               onChange={e => { if (e.target.value === 'CONTADO' || e.target.value === 'CREDITO') setPago(e.target.value); }}/>
-              : <div className="min-w-0">
-                <DocumentInput ref={vencimientoInput} label="Vencimiento" type="date" value={venc} min={hoyLima(reloj)}
-                  aria-invalid={errorVencimiento || undefined} aria-describedby={errorVencimiento ? vencimientoErrorId : undefined}
-                  onInput={event => {
-                    setVenc(event.currentTarget.value);
-                    setVencimientoIncompleto(event.currentTarget.validity.badInput);
-                    setReloj(new Date());
-                  }}/>
-                {errorVencimiento && <p id={vencimientoErrorId} role="alert" className="mt-1 text-xs text-rose-700">{mensajeVencimiento}</p>}
-              </div>}
+              : <DatePicker label="Vencimiento" className="!h-10" value={venc} min={hoy}
+                onValueChange={setVenc} onInvalidChange={setVencimientoIncompleto}
+                error={vencimientoFueraDeRango ? mensajeVencimiento : undefined}/>}
             <DocumentSelect label="Moneda" value={moneda} options={opcionesMoneda}
               onChange={e => { if (e.target.value === 'PEN' || e.target.value === 'USD') setMoneda(e.target.value); }}/>
           </div>

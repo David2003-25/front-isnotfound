@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type SelectHTMLAttributes } from 'react';
 import { Check, ChevronDown, type LucideIcon } from 'lucide-react';
+import { useAnchoredPopover } from '../../hooks/useAnchoredPopover';
 
 interface SelectOption {
   value: string;
@@ -87,63 +88,7 @@ export function SingleSelect({
     return () => owner.removeEventListener('reset', reset);
   }, [form, options, value]);
 
-  useLayoutEffect(() => {
-    const anchor = control.current;
-    const popup = menu.current;
-    if (!open || !anchor || !popup) return;
-    const trigger = anchor;
-    const dropdown = popup;
-    const document = trigger.ownerDocument;
-    const view = document.defaultView;
-    if (!view) return;
-
-    function position() {
-      if (trigger.matches(':disabled') || !trigger.getClientRects().length) {
-        setOpen(false);
-        return;
-      }
-      const rect = trigger.getBoundingClientRect();
-      const viewport = document.documentElement;
-      const left = Math.max(8, rect.left);
-      const right = viewport.clientWidth - 8;
-      const width = Math.min(Math.max(rect.width, 176), right - 8);
-      const above = rect.top - 12;
-      const below = viewport.clientHeight - rect.bottom - 12;
-      const opensAbove = below < Math.min(280, dropdown.scrollHeight + 2) && above > below;
-      Object.assign(dropdown.style, {
-        left: `${Math.min(left, right - width)}px`,
-        width: `${width}px`,
-        top: opensAbove ? 'auto' : `${rect.bottom + 4}px`,
-        bottom: opensAbove ? `${viewport.clientHeight - rect.top + 4}px` : 'auto',
-        maxHeight: `${Math.max(0, Math.min(280, opensAbove ? above : below))}px`,
-      });
-    }
-    function dismiss(event: PointerEvent) {
-      if (root.current && !event.composedPath().includes(root.current)) setOpen(false);
-    }
-    // A descendant popover stays interactive in showModal() and escapes overflow clipping.
-    dropdown.showPopover();
-    position();
-    document.addEventListener('pointerdown', dismiss, true);
-    view.addEventListener('resize', position);
-    view.addEventListener('scroll', position, true);
-    const resize = new ResizeObserver(position);
-    resize.observe(trigger);
-    if (dropdown.firstElementChild) resize.observe(dropdown.firstElementChild);
-    const fieldsets = new MutationObserver(position);
-    fieldsets.observe(trigger, { attributeFilter: ['disabled'] });
-    for (let parent = trigger.parentElement; parent; parent = parent.parentElement) {
-      if (parent.tagName === 'FIELDSET') fieldsets.observe(parent, { attributeFilter: ['disabled'] });
-    }
-    return () => {
-      dropdown.hidePopover();
-      document.removeEventListener('pointerdown', dismiss, true);
-      view.removeEventListener('resize', position);
-      view.removeEventListener('scroll', position, true);
-      resize.disconnect();
-      fieldsets.disconnect();
-    };
-  }, [open]);
+  useAnchoredPopover(open, setOpen, root, control, menu, 176, 280);
 
   function scrollToOption(index: number) {
     const popup = menu.current;

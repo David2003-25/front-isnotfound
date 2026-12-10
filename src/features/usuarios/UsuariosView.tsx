@@ -1,7 +1,7 @@
 import {AdvancedFilters,optionsFrom} from '../../components/layout/AdvancedFilters';
 import {useAuth} from '../../context/AuthContext';
 import { useState } from 'react';
-import { Plus, Eye, EyeOff } from 'lucide-react';
+import { Bell, Eye, EyeOff, LayoutGrid, Plus } from 'lucide-react';
 import { UnderlineInput } from '../../components/forms/UnderlineInput';
 import { UnderlineSelect } from '../../components/forms/UnderlineSelect';
 import { PageContainer } from '../../components/layout/PageContainer';
@@ -18,11 +18,12 @@ import { TableActions } from '../../components/data/TableActions';
 import { EstadoConfirmDialog } from '../../components/data/EstadoConfirmDialog';
 import { RecordFormDialog } from '../../components/forms/RecordFormDialog';
 import { ModalFormSection } from '../../components/forms/ModalFormSection';
+import { NAVIGATION_ITEMS } from '../../config/navigation';
 import { useResource } from '../../hooks/useResource';
 import { useListFilters } from '../../hooks/useListFilters';
 import { useEstadoRegistro } from '../../hooks/useEstadoRegistro';
 import { usuarioService } from '../../services/seguridadService';
-import type { Usuario, UsuarioDatos, Rol } from '../../types/seguridad';
+import type { Usuario, UsuarioDatos, Rol, Modulo } from '../../types/seguridad';
 
 function PasswordFields({
   password,
@@ -253,6 +254,7 @@ function UsuarioForm({
           id="usuario-rol"
           label="Rol"
           required
+          searchable
           value={draft.rolId}
           onChange={e => set('rolId', e.target.value)}
           options={[
@@ -351,6 +353,49 @@ function PasswordDialog({
     </RecordFormDialog>
   );
 }
+function esModulo(value: unknown): value is Modulo {
+  return !!value && typeof value === 'object' && 'id' in value && typeof value.id === 'string' && !!value.id.trim()
+    && 'codigo' in value && typeof value.codigo === 'string' && !!value.codigo.trim()
+    && 'nombre' in value && typeof value.nombre === 'string' && !!value.nombre.trim();
+}
+
+function ModulosUsuario({ user, roles, loading, error, onRetry }: {
+  user: Usuario;
+  roles: Rol[] | null;
+  loading: boolean;
+  error: string;
+  onRetry: () => void;
+}) {
+  if (loading) return <p role="status" className="text-sm text-slate-500">Cargando módulos autorizados…</p>;
+  if (error) return <div className="space-y-2">
+    <p role="alert" className="text-sm text-rose-700">No se pudieron consultar los roles. {error}</p>
+    <Button type="button" size="sm" variant="outline" onClick={onRetry}>Reintentar</Button>
+  </div>;
+  if (!roles) return <p role="status" className="text-sm text-slate-600">La lista de roles recibida es inválida.</p>;
+  const role = roles.find(item => item.id === user.rolId);
+  if (!role) return <p role="status" className="text-sm text-slate-600">El rol asignado no está disponible.</p>;
+  const modules = role.modulos;
+  if (!Array.isArray(modules) || !modules.every(esModulo)) {
+    return <p role="status" className="text-sm text-slate-600">La lista de módulos del rol es inválida.</p>;
+  }
+  if (!modules.length) return <p className="text-sm text-slate-500">Sin módulos asignados</p>;
+
+  return <ul className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+    {modules.map(module => {
+      const nav = NAVIGATION_ITEMS.find(item => item.module === module.codigo)
+        ?? NAVIGATION_ITEMS.find(item => item.anyModules?.some(code => code === module.codigo));
+      const Icon = module.codigo === 'NOTIFICACIONES' ? Bell : nav?.icon ?? LayoutGrid;
+      return <li key={module.id} className="flex min-w-0 items-start gap-2">
+        <Icon size={16} className="mt-0.5 shrink-0 text-slate-500" aria-hidden="true"/>
+        <div className="min-w-0 wrap-break-word">
+          <p className="text-sm font-medium text-slate-800">{module.nombre}</p>
+          <p className="text-xs text-slate-500">{module.codigo}</p>
+        </div>
+      </li>;
+    })}
+  </ul>;
+}
+
 export function UsuariosView() {
   const r = useResource<Usuario[]>('/api/usuario/listarTodo');
   const roles = useResource<Rol[]>('/api/rol/listarTodo');
@@ -383,7 +428,10 @@ export function UsuariosView() {
     r.reload
   );
 
-  const ready = !!roles.data && !!usuario?.sucursalId;
+  const roleList = Array.isArray(roles.data) && roles.data.every(role =>
+    role && typeof role.id === 'string' && !!role.id.trim() && typeof role.nombre === 'string'
+  ) ? roles.data : null;
+  const ready = !!roleList && !!usuario?.sucursalId;
 
   return (
     <PageContainer
@@ -404,7 +452,7 @@ export function UsuariosView() {
                   value={role}
                   onChange={e => setRole(e.target.value)}
                   options={optionsFrom(
-                    (roles.data ?? []).map(r => r.nombre),
+                    (roleList ?? []).map(r => r.nombre),
                     'Todos'
                   )}
                 />
@@ -518,7 +566,7 @@ export function UsuariosView() {
       {form && ready && (
         <UsuarioForm
           row={form.row}
-          roles={roles.data ?? []}
+          roles={roleList ?? []}
           onClose={() => setForm(null)}
           onSaved={r.reload}
         />
@@ -529,34 +577,39 @@ export function UsuariosView() {
         <Dialog
           isOpen
           title="Detalle de usuario"
+          maxWidth="xl"
+          compact
           onClose={() => setDetails(null)}
         >
-          <ModalFormSection title="Información">
-            <DetailField
-              label="Nombre completo"
-              value={`${details.nombre} ${details.apellido}`}
-            />
-
-            <DetailField
-              label="Correo"
-              value={details.correo}
-            />
-
-            <DetailField
-              label="Rol"
-              value={details.rolNombre}
-            />
-
-            <DetailField
-              label="Sucursal"
-              value={details.sucursalNombre}
-            />
-
-            <DetailField
-              label="Estado"
-              value={details.estado ? 'Activo' : 'Inactivo'}
-            />
-          </ModalFormSection>
+          <div className="flex items-center gap-3 border-b border-slate-200 pb-4">
+            <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-blue-50 text-sm font-semibold text-primary">
+              {details.nombre.charAt(0)}{details.apellido.charAt(0)}
+            </span>
+            <div className="min-w-0 flex-1">
+              <h3 className="wrap-break-word text-base font-semibold text-slate-900">{details.nombre} {details.apellido}</h3>
+              <p className="wrap-break-word text-sm text-slate-500">{details.rolNombre}</p>
+            </div>
+            <StatusBadge active={details.estado}/>
+          </div>
+          <section className="space-y-2 border-b border-slate-200 py-4">
+            <h4 className="text-sm font-semibold text-slate-900">Datos personales</h4>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <DetailField label="Nombres" value={details.nombre}/>
+              <DetailField label="Apellidos" value={details.apellido}/>
+              <DetailField label="Correo" value={details.correo}/>
+            </div>
+          </section>
+          <section className="space-y-2 border-b border-slate-200 py-4">
+            <h4 className="text-sm font-semibold text-slate-900">Acceso al sistema</h4>
+            <div className="grid grid-cols-2 gap-3">
+              <DetailField label="Rol" value={details.rolNombre}/>
+              <DetailField label="Sucursal" value={details.sucursalNombre}/>
+            </div>
+          </section>
+          <section className="space-y-2 pt-4">
+            <h4 className="text-sm font-semibold text-slate-900">Módulos autorizados</h4>
+            <ModulosUsuario user={details} roles={roleList} loading={roles.loading} error={roles.error} onRetry={roles.reload}/>
+          </section>
         </Dialog>
       )}
 

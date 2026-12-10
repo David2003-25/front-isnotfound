@@ -16,7 +16,9 @@ import { Alert } from '../../components/ui/Alert';
 import { Input } from '../../components/ui/Input';
 import { QueryState } from '../../components/ui/QueryState';
 import { ImagePlaceholder } from '../../components/ui/ImagePlaceholder';
+import { DocumentSelect } from '../../components/comercial/DocumentField';
 import { calculateNetLine, calculateNetTotals, money } from '../../components/comercial/calculoImportes';
+import { opcionesMoneda } from '../../components/comercial/formatoDocumento';
 
 const scrollbar = '[scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-thumb:hover]:bg-slate-400';
 const field = 'w-full rounded-none border-0 border-b border-slate-300 bg-transparent px-0 py-2.5 text-[13px] text-slate-900 outline-none focus:border-[#004AC6] disabled:opacity-60';
@@ -140,9 +142,13 @@ export function PedidoNuevoView() {
           <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
             <h2 className="text-sm font-semibold">Datos generales</h2><QueryState {...suppliers}/>
             <div className="grid gap-4 sm:grid-cols-[2fr_2fr_1fr]">
-              <div className="min-w-0"><label className={label} htmlFor={`${uid}-provider`}>Proveedor *</label><select id={`${uid}-provider`} className={field} value={provider} onChange={e=>requestChange('provider',e.target.value)}><option value="">Seleccionar proveedor</option>{(suppliers.data??[]).map(p=><option key={p.id} value={p.id}>{p.razonSocial}</option>)}</select></div>
+              <DocumentSelect id={`${uid}-provider`} label="Proveedor" required searchable value={provider}
+                onChange={e => requestChange('provider', e.target.value)}
+                options={[{ value: '', label: 'Seleccionar proveedor' }, ...(suppliers.data ?? []).map(p => ({ value: p.id, label: p.razonSocial }))]}/>
               <div><label className={label} htmlFor={`${uid}-date`}>Fecha estimada de llegada</label><input id={`${uid}-date`} type="date" className={field} min={fechaMinima} value={fecha} onChange={e=>setFecha(e.target.value)}/>{!fechaValida && <p className="mt-1 text-xs text-rose-600">La fecha no puede ser anterior a hoy.</p>}</div>
-              <div><label className={label} htmlFor={`${uid}-currency`}>Moneda *</label><select id={`${uid}-currency`} className={field} value={moneda} onChange={e=>requestChange('currency',e.target.value)}><option value="PEN">Soles (PEN)</option><option value="USD">Dólares (USD)</option></select></div>
+              <DocumentSelect id={`${uid}-currency`} label="Moneda" required value={moneda}
+                onChange={e => requestChange('currency', e.target.value)}
+                options={opcionesMoneda}/>
             </div>
           </section>
           <section className="min-w-0 space-y-3 rounded-xl border border-slate-200 bg-white p-4">

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Eye, RefreshCw } from 'lucide-react';
+import { Check, ClipboardList, Copy, Eye, RefreshCw } from 'lucide-react';
 import { FilterBar } from '../../components/layout/FilterBar';
 import { AdvancedFilters, optionsFrom } from '../../components/layout/AdvancedFilters';
 import { PageContainer } from '../../components/layout/PageContainer';
@@ -12,12 +12,60 @@ import { Dialog } from '../../components/ui/Dialog';
 import { RecordCards } from '../../components/data/RecordCards';
 import { DetailField } from '../../components/data/DetailField';
 import { Pagination } from '../../components/data/Pagination';
-import { FormSection } from '../../components/forms/FormSection';
 import { useResource } from '../../hooks/useResource';
 import type { AuditoriaEvento, Page, Usuario, Modulo } from '../../types/seguridad';
 
 const initial = { usuarioId: '', modulo: '', accion: '', entidad: '', entidadId: '', desde: '', hasta: '' };
 const dateLabel = (value: string) => value.replace('T', ' ').split('.')[0];
+
+function fechaEvento(value: string) {
+  // El DTO usa LocalDateTime con la hora de Perú.
+  const local = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}:\d{2}(?::\d{2})?)(?:\.\d+)?$/.exec(value);
+  return local ? `${local[3]}/${local[2]}/${local[1]} · ${local[4]}` : value;
+}
+
+function AuditoriaDetalle({ event, onClose }: { event: AuditoriaEvento; onClose: () => void }) {
+  const [copyStatus, setCopyStatus] = useState<'copied' | 'error' | null>(null);
+  const { entidadId } = event;
+
+  async function copyId() {
+    if (!entidadId) return;
+    try {
+      await navigator.clipboard.writeText(entidadId);
+      setCopyStatus('copied');
+    } catch {
+      setCopyStatus('error');
+    }
+  }
+
+  return <Dialog isOpen title="Detalle de auditoría" maxWidth="xl" compact onClose={onClose}>
+    <div className="flex items-start gap-3 pb-4">
+      <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-blue-50 text-primary">
+        <ClipboardList size={18} aria-hidden="true"/>
+      </span>
+      <div className="min-w-0">
+        <p className="text-xs font-medium text-slate-500">{event.modulo}</p>
+        <h3 className="wrap-break-word text-base font-semibold text-slate-900">{event.accion} · {event.entidad}</h3>
+      </div>
+    </div>
+    <div className="grid gap-4 border-y border-slate-200 py-4 sm:grid-cols-2">
+      <DetailField label="Usuario" value={event.usuarioNombre}/>
+      <DetailField label="Fecha y hora" value={fechaEvento(event.fecha)}/>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:col-span-2">
+        <DetailField label="ID de entidad" value={entidadId}/>
+        {entidadId && <>
+          <IconButton label="Copiar ID de entidad" onClick={() => void copyId()}>
+            {copyStatus === 'copied' ? <Check size={15} aria-hidden="true"/> : <Copy size={15} aria-hidden="true"/>}
+          </IconButton>
+          <span role="status" className={`w-full text-xs ${copyStatus === 'error' ? 'text-rose-700' : 'text-emerald-700'}`}>
+            {copyStatus === 'copied' ? 'ID copiado.' : copyStatus === 'error' ? 'No se pudo copiar el ID.' : ''}
+          </span>
+        </>}
+      </div>
+    </div>
+    <div className="pt-4"><DetailField label="Descripción" value={event.descripcion}/></div>
+  </Dialog>;
+}
 
 function FiltrosAdicionales({ draft, setDraft }: {
   draft: typeof initial;
@@ -49,7 +97,7 @@ function FiltrosAdicionales({ draft, setDraft }: {
         }}
         options={optionsFrom(events.map(event => event.entidad), 'Todas las entidades')}
       />
-      <Select label="ID de entidad" value={draft.entidadId}
+      <Select label="ID de entidad" value={draft.entidadId} searchable
         onChange={event => {
           const entidadId = event.target.value;
           setDraft(current => ({ ...current, entidadId }));
@@ -100,7 +148,7 @@ export function AuditoriaView() {
         records.reload();
       }}>
         <FilterBar align="right">
-          <Select aria-label="Usuario" value={draft.usuarioId} onChange={event => set('usuarioId', event.target.value)}
+          <Select aria-label="Usuario" value={draft.usuarioId} searchable onChange={event => set('usuarioId', event.target.value)}
             options={[{ value: '', label: 'Todos los usuarios' }, ...(users.data ?? []).map(user => ({ value: user.id, label: `${user.nombre} ${user.apellido}` }))]}
           />
           <Select aria-label="Módulo" value={draft.modulo} onChange={event => set('modulo', event.target.value)}
@@ -134,19 +182,7 @@ export function AuditoriaView() {
           <Pagination page={records.data.number} totalPages={records.data.totalPages} totalElements={records.data.totalElements} onChange={setPage} />
         </>
       )}
-      {detail && (
-        <Dialog isOpen title="Detalle de auditoría" maxWidth="xl" onClose={() => setDetail(null)}>
-          <FormSection title="Evento">
-            <DetailField label="Usuario" value={detail.usuarioNombre} />
-            <DetailField label="Fecha y hora" value={dateLabel(detail.fecha)} />
-            <DetailField label="Módulo" value={detail.modulo} />
-            <DetailField label="Acción" value={detail.accion} />
-            <DetailField label="Entidad" value={detail.entidad} />
-            <DetailField label="ID de entidad" value={detail.entidadId} />
-          </FormSection>
-          <div className="mt-3"><DetailField label="Descripción" value={detail.descripcion} /></div>
-        </Dialog>
-      )}
+      {detail && <AuditoriaDetalle key={detail.id} event={detail} onClose={() => setDetail(null)}/>}
     </PageContainer>
   );
 }

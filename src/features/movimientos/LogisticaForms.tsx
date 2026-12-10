@@ -1,24 +1,107 @@
-import {useState} from 'react';
-import {RecordFormDialog} from '../../components/forms/RecordFormDialog';
-import {Input} from '../../components/ui/Input';
-import {Select} from '../../components/ui/Select';
-import {QueryState} from '../../components/ui/QueryState';
-import {Button} from '../../components/ui/Button';
-import {Dialog} from '../../components/ui/Dialog';
-import {useResource} from '../../hooks/useResource';
-import {httpClient} from '../../services/httpClient';
-import {GreForm} from '../ventas/DocumentosAsociados';
-import type {OpcionAlmacen} from '../../types/compras';
-import type {Producto} from '../../types/catalogo';
-import type {Devolucion,Gre,StockLocal,VentaLogistica} from '../../types/logistica';
-export const opts=<T extends {id:string},>(rows:T[],label:(x:T)=>string)=>[{value:'',label:'Seleccionar'},...rows.map(x=>({value:x.id,label:label(x)}))];
-type FormProps={onClose:()=>void;onSaved:()=>void};
-const whLabel=(w:OpcionAlmacen)=>`${w.codigo} — ${w.sucursalNombre}`;
-const validQty=(s:string)=>/^\d+(\.\d{1,3})?$/.test(s)&&Number(s)>0;
-const milli=(s:string|number)=>Math.round(Number(s)*1000);
-export function GreSelector({onClose,onSaved}:FormProps){const sales=useResource<VentaLogistica[]>('/api/venta/pendientesDespacho');const [id,setId]=useState(''),[next,setNext]=useState(false);if(next)return <GreForm ventaId={id} onClose={onClose} onSaved={onSaved}/>;return <Dialog isOpen title="Seleccionar venta para GRE" onClose={onClose}><QueryState {...sales}/><Select label="Venta pendiente" options={opts(sales.data??[],s=>`${s.numeroCompleto} — ${s.clienteRazonSocial}`)} value={id} onChange={e=>setId(e.target.value)}/><Button type="button" disabled={!id} onClick={()=>setNext(true)}>Continuar</Button></Dialog>}
-export function AjusteForm({onClose,onSaved}:FormProps){const wh=useResource<OpcionAlmacen[]>('/api/almacen/listarActivos'),products=useResource<Producto[]>('/api/producto/listarActivos');const [alm,A]=useState(''),[prod,P]=useState(''),[tipo,T]=useState('EN'),[qty,Q]=useState(''),[motivo,M]=useState(''),[desc,D]=useState('');return <RecordFormDialog title="Nuevo ajuste" onClose={onClose} onSaved={onSaved} onSave={async()=>{if(!alm||!prod||!validQty(qty)||!motivo.trim())throw new Error('Completa almacén, producto, cantidad y motivo.');await httpClient('/api/inventario/ajuste',{method:'POST',data:{almacenId:alm,productoId:prod,tipo,cantidad:qty,motivo,descripcion:desc||null}})}}><QueryState {...wh}/><QueryState {...products}/><Select required label="Almacén" options={opts(wh.data??[],whLabel)} value={alm} onChange={e=>A(e.target.value)}/><Select required label="Producto" options={opts(products.data??[],p=>`${p.codigoProducto} — ${p.nombre}`)} value={prod} onChange={e=>P(e.target.value)}/><Select label="Tipo" value={tipo} options={[{value:'EN',label:'Entrada'},{value:'SA',label:'Salida'}]} onChange={e=>T(e.target.value)}/><Input required label="Cantidad (unidad base)" type="number" min="0.001" step="0.001" value={qty} onChange={e=>Q(e.target.value)}/><Input required maxLength={100} label="Motivo" value={motivo} onChange={e=>M(e.target.value)}/><Input maxLength={255} label="Descripción" value={desc} onChange={e=>D(e.target.value)}/><p className="text-xs text-slate-500">El ajuste modifica el stock físico de forma definitiva.</p></RecordFormDialog>}
-export function TransportFields({mode,setMode,values,setValues}:{mode:string;setMode:(v:string)=>void;values:Record<string,string>;setValues:(v:Record<string,string>)=>void}){const fields=mode==='PUBLICO'?[['transportistaRuc','RUC transportista'],['transportistaRazonSocial','Razón social transportista']]:[['placaVehiculo','Placa'],['conductorDni','DNI conductor'],['conductorNombre','Nombre conductor'],['conductorLicencia','Licencia']];return <><Select label="Modalidad de transporte" value={mode} options={[{value:'PUBLICO',label:'Público'},{value:'PRIVADO',label:'Privado'}]} onChange={e=>setMode(e.target.value)}/><div className="grid grid-cols-2 gap-3">{fields.map(([k,l])=><Input required key={k} label={l} value={values[k]??''} onChange={e=>setValues({...values,[k]:e.target.value})}/>)}</div></>}
-export function TrasladoForm({onClose,onSaved}:FormProps){const wh=useResource<OpcionAlmacen[]>('/api/almacen/listarActivos');const [origin,O]=useState(''),[dest,D]=useState(''),[mode,M]=useState('PUBLICO'),[values,V]=useState<Record<string,string>>({}),[qty,Q]=useState<Record<string,string>>({}),[obs,B]=useState(''),[q,F]=useState('');const stock=useResource<StockLocal[]>(origin?`/api/inventario/stock/almacen/${origin}`:null);const products=useResource<Producto[]>('/api/producto/listarActivos');const rows=(stock.data??[]).filter(s=>products.data?.some(p=>p.id===s.productoId));return <RecordFormDialog title="Nuevo traslado" onClose={onClose} onSaved={onSaved} onSave={async()=>{const detalles=rows.filter(r=>validQty(qty[r.productoId]??'')).map(r=>({productoId:r.productoId,cantidad:qty[r.productoId]}));if(!origin||!dest||origin===dest||!detalles.length||rows.some(r=>Number(qty[r.productoId]||0)>r.stockFisico-r.stockRevision))throw new Error('Revisa almacenes y cantidades disponibles en origen.');const fields=mode==='PUBLICO'?['transportistaRuc','transportistaRazonSocial']:['placaVehiculo','conductorDni','conductorNombre','conductorLicencia'];await httpClient('/api/traslado/registrar',{method:'POST',data:{almacenOrigenId:origin,almacenDestinoId:dest,modalidadTransporte:mode,...Object.fromEntries(fields.map(k=>[k,values[k]||null])),observaciones:obs||null,detalles}})}}><QueryState {...wh}/><Select required label="Origen" value={origin} options={opts(wh.data??[],whLabel)} onChange={e=>{O(e.target.value);Q({});if(dest===e.target.value)D('')}}/><Select required label="Destino" value={dest} options={opts((wh.data??[]).filter(x=>x.id!==origin),whLabel)} onChange={e=>D(e.target.value)}/><QueryState {...stock}/><QueryState {...products}/><Input label="Buscar producto" value={q} onChange={e=>F(e.target.value)}/>{rows.filter(r=>`${r.productoCodigo} ${r.productoNombre}`.toLowerCase().includes(q.toLowerCase())||Number(qty[r.productoId])>0).map(r=><Input key={r.id} label={`${r.productoNombre} — físico apto ${r.stockFisico-r.stockRevision}`} type="number" min="0" max={Math.max(0,r.stockFisico-r.stockRevision)} step="0.001" value={qty[r.productoId]??''} onChange={e=>Q(old=>({...old,[r.productoId]:e.target.value}))}/>)}<TransportFields mode={mode} setMode={M} values={values} setValues={V}/><Input label="Observaciones" value={obs} onChange={e=>B(e.target.value)}/><p className="text-xs text-slate-500">El traslado es inmediato y genera una GRE.</p></RecordFormDialog>}
-export function DevolucionForm({onClose,onSaved}:FormProps){const gre=useResource<Gre[]>('/api/gre/listarTodo'),wh=useResource<OpcionAlmacen[]>('/api/almacen/listarActivos');const [sale,S]=useState(''),[alm,A]=useState(''),[motivo,M]=useState(''),[obs,O]=useState(''),[qty,Q]=useState<Record<string,string>>({});const detail=useResource<VentaLogistica>(sale?`/api/venta/${sale}/cantidadesDevolvibles`:null);const sales=Array.from(new Map((gre.data??[]).filter(g=>g.ventaId).map(g=>[g.ventaId!,{id:g.ventaId!,label:`${g.numeroCompleto} — ${g.destinatarioRazonSocial}`}])).values());return <RecordFormDialog title="Nueva devolución" onClose={onClose} onSaved={onSaved} onSave={async()=>{const rows=detail.data?.detalles??[];const detalles=rows.filter(r=>validQty(qty[r.detalleVentaId]??'')).map(r=>({detalleVentaId:r.detalleVentaId,cantidad:qty[r.detalleVentaId]}));if(!sale||!alm||!motivo.trim()||!detalles.length||rows.some(r=>Number(qty[r.detalleVentaId]||0)>r.devolvible))throw new Error('Revisa los datos y cantidades devolvibles.');await httpClient('/api/devolucion/registrar',{method:'POST',data:{ventaId:sale,almacenId:alm,motivo,observaciones:obs||null,detalles}})}}><QueryState {...gre}/><QueryState {...wh}/><Select required label="Venta de origen (identificada por GRE)" options={opts(sales,x=>x.label)} value={sale} onChange={e=>{S(e.target.value);Q({})}}/><QueryState {...detail}/>{detail.data&&<p className="text-sm">Venta {detail.data.numeroCompleto} — {detail.data.clienteRazonSocial}</p>}<Select required label="Almacén receptor" options={opts(wh.data??[],whLabel)} value={alm} onChange={e=>{A(e.target.value)}}/><Input required label="Motivo" value={motivo} onChange={e=>M(e.target.value)}/><Input label="Observaciones" value={obs} onChange={e=>O(e.target.value)}/>{detail.data?.detalles.filter(r=>r.devolvible>0).map(r=><Input key={r.detalleVentaId} label={`${r.nombreProducto} — devolvible ${r.devolvible} ${r.unidadBase}`} type="number" min="0" max={r.devolvible} step="0.001" value={qty[r.detalleVentaId]??''} onChange={e=>Q(old=>({...old,[r.detalleVentaId]:e.target.value}))}/>)}<p className="text-xs text-slate-500">Las unidades ingresarán al stock en revisión.</p></RecordFormDialog>}
-export function EvaluacionForm({record,onClose,onSaved}:FormProps&{record:Devolucion}){const rows=record.detalles.filter(r=>!r.fechaEvaluacion);const [values,V]=useState<Record<string,{apta:string;baja:string;obs:string}>>({});const get=(id:string)=>values[id]??{apta:'',baja:'',obs:''};const update=(id:string,key:'apta'|'baja'|'obs',v:string)=>V(old=>({...old,[id]:{...get(id),[key]:v}}));return <RecordFormDialog title={`Evaluar ${record.numeroCompleto}`} onClose={onClose} onSaved={onSaved} onSave={async()=>{const detalles=rows.filter(r=>get(r.id).apta!==''||get(r.id).baja!=='').map(r=>{const x=get(r.id);if(!/^\d+(\.\d{1,3})?$/.test(x.apta)||!/^\d+(\.\d{1,3})?$/.test(x.baja)||milli(x.apta)+milli(x.baja)!==milli(r.cantidadRecibida??0))throw new Error(`La evaluación de ${r.nombreProducto} debe cubrir toda la cantidad recibida.`);return {detalleDevolucionId:r.id,cantidadApta:x.apta,cantidadBaja:x.baja,observacion:x.obs||null}});if(!detalles.length)throw new Error('Evalúa al menos un detalle.');await httpClient(`/api/devolucion/evaluar/${record.id}`,{method:'PATCH',data:{detalles}})}}>{rows.map(r=><div key={r.id} className="rounded-lg border border-slate-200 p-3 space-y-2"><p className="text-sm font-medium">{r.nombreProducto} — recibido: {r.cantidadRecibida}</p><div className="grid grid-cols-2 gap-2"><Input label="Apta" type="number" min="0" step="0.001" value={get(r.id).apta} onChange={e=>update(r.id,'apta',e.target.value)}/><Input label="Baja" type="number" min="0" step="0.001" value={get(r.id).baja} onChange={e=>update(r.id,'baja',e.target.value)}/></div><Input label="Observación" value={get(r.id).obs} onChange={e=>update(r.id,'obs',e.target.value)}/></div>)}<p className="text-xs text-slate-500">Puedes evaluar detalles completos por separado. Deja ambos campos vacíos para posponer un detalle.</p></RecordFormDialog>}
+import { useId, useState } from 'react';
+import { parseQuantity } from '../../components/comercial/calculoImportes';
+import { ModalFormSection } from '../../components/forms/ModalFormSection';
+import { RecordFormDialog } from '../../components/forms/RecordFormDialog';
+import { UnderlineInput } from '../../components/forms/UnderlineInput';
+import { UnderlineSelect } from '../../components/forms/UnderlineSelect';
+import { QueryState } from '../../components/ui/QueryState';
+import { useResource } from '../../hooks/useResource';
+import { httpClient } from '../../services/httpClient';
+import type { OpcionAlmacen } from '../../types/compras';
+import type { Producto } from '../../types/catalogo';
+import type { DetalleLogistica, Devolucion } from '../../types/logistica';
+import { options } from '../ventas/opciones';
+import { emptyEvaluation, evaluationError, evaluationPayload, warehouseLabel, type EvaluationValues } from './logisticaFormulario';
+import { MovementProduct, MovementTable, tableNumber } from './MovimientoFields';
+
+type FormProps = { onClose: () => void; onSaved: () => void };
+
+export function AjusteForm({ onClose, onSaved }: FormProps) {
+  const warehouses = useResource<OpcionAlmacen[]>('/api/almacen/listarActivos');
+  const products = useResource<Producto[]>('/api/producto/listarActivos');
+  const [warehouse, setWarehouse] = useState('');
+  const [product, setProduct] = useState('');
+  const [type, setType] = useState('EN');
+  const [quantity, setQuantity] = useState('');
+  const [reason, setReason] = useState('');
+  const [description, setDescription] = useState('');
+  const quantityErrorId = useId();
+  const quantityValid = (parseQuantity(quantity) ?? 0n) > 0n;
+  const invalidQuantity = !!quantity && !quantityValid;
+  const dirty = !!(warehouse || product || quantity || reason || description) || type !== 'EN';
+
+  async function save() {
+    if (!warehouse || !product || !quantityValid || !reason.trim()) throw new Error('Completa almacén, producto, cantidad y motivo.');
+    await httpClient('/api/inventario/ajuste', { method: 'POST', data: {
+      almacenId: warehouse, productoId: product, tipo: type, cantidad: quantity, motivo: reason, descripcion: description || null,
+    }});
+  }
+
+  return <RecordFormDialog compact maxWidth="3xl" guardNavigation title="Nuevo ajuste" submitText="Registrar ajuste" dirty={dirty}
+    onClose={onClose} onSaved={onSaved} onSave={save} canSubmit={!!warehouses.data?.length && !!products.data?.length}>
+    <QueryState {...warehouses}/><QueryState {...products}/>
+    <ModalFormSection compact title="Información del ajuste">
+      <UnderlineSelect required label="Almacén" options={options(warehouses.data ?? [], warehouseLabel)} value={warehouse}
+        disabled={warehouses.loading || !!warehouses.error} onChange={e => setWarehouse(e.target.value)}/>
+      <UnderlineSelect required label="Producto" options={options(products.data ?? [], item => `${item.codigoProducto} — ${item.nombre}`)} value={product}
+        disabled={products.loading || !!products.error} onChange={e => setProduct(e.target.value)}/>
+      {warehouses.data?.length === 0 && <p className="col-span-full text-xs text-slate-600">No hay almacenes activos.</p>}
+      {products.data?.length === 0 && <p className="col-span-full text-xs text-slate-600">No hay productos activos.</p>}
+      <UnderlineSelect required label="Tipo de ajuste" value={type}
+        options={[{ value: 'EN', label: 'Entrada' }, { value: 'SA', label: 'Salida' }]} onChange={e => setType(e.target.value)}/>
+      <div>
+        <UnderlineInput required label="Cantidad (unidad base)" type="number" min="0.001" step="0.001" inputMode="decimal" placeholder="0.000"
+          value={quantity} aria-invalid={invalidQuantity} aria-describedby={invalidQuantity ? quantityErrorId : undefined}
+          onChange={e => setQuantity(e.target.value)}/>
+        {invalidQuantity && <p id={quantityErrorId} className="mt-1 text-xs text-rose-700" role="status">Ingresa una cantidad positiva de hasta tres decimales.</p>}
+      </div>
+    </ModalFormSection>
+    <ModalFormSection compact columns={1} title="Motivo del ajuste">
+      <UnderlineInput required maxLength={100} label="Motivo" value={reason} onChange={e => setReason(e.target.value)}/>
+      <UnderlineInput maxLength={255} label="Descripción (opcional)" value={description} onChange={e => setDescription(e.target.value)}/>
+      <p className="text-xs text-slate-600">El ajuste modifica el stock físico de forma definitiva.</p>
+    </ModalFormSection>
+  </RecordFormDialog>;
+}
+
+function EvaluationRow({ row, values, update }: {
+  row: DetalleLogistica; values: EvaluationValues; update: (key: keyof EvaluationValues, value: string) => void;
+}) {
+  const errorId = useId();
+  const error = evaluationError(row, values);
+  return <tr>
+    <td className="px-2 py-1.5"><MovementProduct name={row.nombreProducto} code={row.codigoProducto} unit={row.unidadMedida}/></td>
+    <td className={tableNumber}>{row.cantidadRecibida}</td>
+    {(['apta', 'baja'] as const).map((key, index) => <td key={key} className={`${tableNumber} w-[16%]`}>
+      <UnderlineInput type="number" min="0" step="0.001" inputMode="decimal" className="min-w-[56px] text-right tabular-nums"
+        aria-label={`${index === 0 ? 'Apta' : 'Baja'} de ${row.nombreProducto}`} aria-invalid={!!error}
+        aria-describedby={error ? errorId : undefined} value={values[key]} onChange={e => update(key, e.target.value)}/>
+    </td>)}
+    <td className="w-[30%] px-2 py-1.5">
+      <UnderlineInput aria-label={`Observación de ${row.nombreProducto}`} className="min-w-[92px]" value={values.obs} onChange={e => update('obs', e.target.value)}/>
+      {error && <p id={errorId} className="mt-1 text-xs text-rose-700" role="status">{error}</p>}
+    </td>
+  </tr>;
+}
+
+export function EvaluacionForm({ record, onClose, onSaved }: FormProps & { record: Devolucion }) {
+  const rows = record.detalles.filter(item => !item.fechaEvaluacion);
+  const [values, setValues] = useState<Record<string, EvaluationValues>>({});
+  const dirty = Object.values(values).some(value => !!(value.apta || value.baja || value.obs));
+
+  function save() {
+    const data = evaluationPayload(rows, values);
+    return httpClient(`/api/devolucion/evaluar/${encodeURIComponent(record.id)}`, { method: 'PATCH', data });
+  }
+
+  return <RecordFormDialog compact maxWidth="3xl" guardNavigation title="Evaluar devolución" description={`${record.numeroCompleto} · ${record.almacenCodigo}`}
+    submitText="Guardar evaluación" showRequiredLegend={false} canSubmit={rows.length > 0} dirty={dirty} onClose={onClose} onSaved={onSaved} onSave={save}>
+    {rows.length ? <MovementTable label="Productos pendientes de evaluación" headings={[
+      { label: 'Producto' }, { label: 'Recibida', numeric: true }, { label: 'Apta', numeric: true }, { label: 'Baja', numeric: true }, { label: 'Observación' },
+    ]}>
+      {rows.map(row => <EvaluationRow key={row.id} row={row} values={values[row.id] ?? emptyEvaluation}
+        update={(key, value) => setValues(current => ({ ...current, [row.id]: { ...(current[row.id] ?? emptyEvaluation), [key]: value } }))}/>)}
+    </MovementTable> : <p className="text-[13px] text-slate-600">No hay productos pendientes de evaluación.</p>}
+    {!!rows.length && <p className="text-xs leading-relaxed text-slate-600">Apta + baja debe ser igual a la cantidad recibida.<br/>Deja ambos campos vacíos para posponer un detalle.</p>}
+  </RecordFormDialog>;
+}

@@ -1,3 +1,47 @@
-import {Input} from '../ui/Input';import {Select} from '../ui/Select';import {Button} from '../ui/Button';import {decimal} from './calculoImportes';import type {Distribucion} from '../../types/compras';
-export function validDistribution(quantity:string,rows:Distribucion[]){const q=decimal(quantity,3);const amounts=rows.map(r=>decimal(r.cantidad,3));return q!==null&&q>0n&&rows.length>0&&new Set(rows.map(r=>r.almacenId)).size===rows.length&&rows.every(r=>!!r.almacenId)&&amounts.every(n=>n!==null&&n>0n)&&amounts.reduce<bigint>((a,n)=>a+(n??0n),0n)===q}
-export function WarehouseDistribution({name,quantity,unit,rows,warehouses,onChange}:{name:string;quantity:string;unit:string;rows:Distribucion[];warehouses:{id:string;label:string}[];onChange:(rows:Distribucion[])=>void}){const q=decimal(quantity,3)??0n;const sum=rows.reduce((a,r)=>a+(decimal(r.cantidad,3)??0n),0n);const valid=validDistribution(quantity,rows);return <section className="rounded-xl border border-slate-200 bg-white p-4 space-y-3"><div className="flex justify-between"><div><h3 className="text-sm font-semibold">{name}</h3><p className="text-xs text-slate-500">Cantidad adquirida: {quantity} {unit}</p></div><span className={`text-xs ${valid?'text-emerald-700':'text-amber-700'}`}>{valid?'Distribuido':'Por completar'}</span></div>{rows.map((r,index)=><div key={index} className="grid grid-cols-[1fr_130px_auto] gap-2 items-end"><Select label="Almacén" value={r.almacenId} onChange={e=>onChange(rows.map((x,j)=>j===index?{...x,almacenId:e.target.value}:x))} options={[{value:'',label:'Seleccionar almacén'},...warehouses.filter(w=>w.id===r.almacenId||!rows.some(x=>x.almacenId===w.id)).map(w=>({value:w.id,label:w.label}))]}/><Input label="Cantidad" type="number" min="0.001" step="0.001" value={r.cantidad} onChange={e=>onChange(rows.map((x,j)=>j===index?{...x,cantidad:e.target.value}:x))}/><Button variant="outline" size="sm" onClick={()=>onChange(rows.filter((_,j)=>j!==index))}>Quitar</Button></div>)}<div className="flex items-center justify-between gap-2"><Button variant="outline" size="sm" disabled={rows.length>=warehouses.length} onClick={()=>onChange([...rows,{almacenId:'',cantidad:''}])}>+ Agregar almacén</Button><span className="text-xs tabular-nums">Distribuido: {Number(sum)/1000} · {sum>q?'Excedente':'Pendiente'}: {Number(sum>q?sum-q:q-sum)/1000}</span></div></section>}
+import type { Distribucion } from '../../types/compras';
+import { Button } from '../ui/Button';
+import { DocumentInput, DocumentSelect } from './DocumentField';
+import { distributionAmounts, type AlmacenDistribucion } from './distribucionAlmacen';
+import { cantidadDistribuida } from './formatoDocumento';
+
+export function WarehouseDistribution({ name, code, quantity, unit, rows, warehouses, onChange }: {
+  name: string;
+  code: string;
+  quantity: string;
+  unit: string;
+  rows: Distribucion[];
+  warehouses: AlmacenDistribucion[];
+  onChange: (rows: Distribucion[]) => void;
+}) {
+  const { received, assigned, difference } = distributionAmounts(quantity, rows);
+
+  function update(index: number, field: keyof Distribucion, value: string) {
+    onChange(rows.map((row, position) => position === index ? { ...row, [field]: value } : row));
+  }
+
+  return <div className="space-y-3">
+    <div>
+      <p className="break-words text-sm font-semibold">{name}</p>
+      <p className="text-xs text-slate-500">{code} · {unit}</p>
+    </div>
+    <dl className="flex flex-wrap gap-x-5 gap-y-2 rounded-lg border border-slate-200 p-3 text-xs">
+      <div><dt className="text-slate-500">Recibida</dt><dd>{received === null ? '—' : cantidadDistribuida(received)}</dd></div>
+      <div><dt className="text-slate-500">Distribuida</dt><dd>{cantidadDistribuida(assigned)}</dd></div>
+      <div>
+        <dt className="text-slate-500">{difference !== null && difference < 0n ? 'Excedente' : 'Pendiente'}</dt>
+        <dd>{difference === null ? '—' : cantidadDistribuida(difference < 0n ? -difference : difference)}</dd>
+      </div>
+    </dl>
+    {rows.map((row, index) => <div key={index} className="grid items-end gap-2 border-b border-slate-100 pb-2 sm:grid-cols-[minmax(0,1fr)_100px_auto]">
+      <DocumentSelect label="Almacén" value={row.almacenId} onChange={event => update(index, 'almacenId', event.target.value)}
+        options={[{ value: '', label: 'Seleccionar almacén' }, ...warehouses
+          .filter(w => w.id === row.almacenId || !rows.some(other => other.almacenId === w.id))
+          .map(w => ({ value: w.id, label: w.label }))]}/>
+      <DocumentInput label="Cantidad" type="number" min="0.001" step="0.001" value={row.cantidad} onChange={event => update(index, 'cantidad', event.target.value)}/>
+      <Button type="button" variant="outline" size="sm" onClick={() => onChange(rows.filter((_, position) => position !== index))}>Quitar</Button>
+    </div>)}
+    <Button type="button" variant="outline" size="sm" disabled={rows.length >= warehouses.length}
+      onClick={() => onChange([...rows, { almacenId: '', cantidad: '' }])}>Agregar almacén</Button>
+    {!warehouses.length && <p className="text-xs text-rose-600">No hay almacenes activos de tu sucursal disponibles.</p>}
+  </div>;
+}

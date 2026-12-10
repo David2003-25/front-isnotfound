@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @font-face {
-  font-family: "Plus Jakarta Sans";
+  font-family: "inherit";
   src: url("/fonts/plus-jakarta-sans/latin-500-600.woff2") format("woff2");
   font-style: normal;
   font-weight: 500 600;
@@ -94,6 +94,16 @@ input[type="number"]::-webkit-outer-spin-button {
 .page-header > .page-actions { grid-column: 2; grid-row: 1; justify-self: end; }
 
 .page-breadcrumbs { font-family: "Plus Jakarta Sans", system-ui, sans-serif; }
+
+@media (width < 640px) {
+  .movement-form-shell > aside { width: 52px; min-width: 52px; max-width: 52px; }
+  .movement-form-shell > aside > :first-child { width: 52px; min-width: 52px; height: 64px; min-height: 64px; }
+  .movement-form-shell > aside > :first-child > div { padding: 6px; }
+  .movement-form-shell > aside nav a { justify-content: center; padding-inline: 0; }
+  .movement-form-shell > aside nav a span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .movement-form-shell > div > header { left: 52px; padding-inline: 12px; }
+  .movement-form-shell .page-breadcrumbs [aria-current="page"] { white-space: normal; }
+}
 
 /* Estilos exclusivos de controles de filtrado. */
 .erp-filter-bar { font-family: Inter, "Segoe UI", sans-serif; }

@@ -1,3 +1,4 @@
+import { useId, useRef } from 'react';
 import { AlertTriangle, AlertCircle, Info } from 'lucide-react';
 import type { ConfirmDialogProps } from '../../types/ui.types';
 import { Dialog } from './Dialog';
@@ -14,6 +15,9 @@ export const ConfirmDialog = ({
   variant = 'primary',
   isLoading = false,
 }: ConfirmDialogProps) => {
+  const titleId = useId();
+  const messageId = useId();
+  const cancelButton = useRef<HTMLButtonElement>(null);
   const iconConfig = {
     danger: {
       icon: <AlertCircle className="w-6 h-6 text-rose-600" />,
@@ -40,22 +44,24 @@ export const ConfirmDialog = ({
   const { icon, bg, buttonVariant } = iconConfig[variant];
 
   return (
-    <Dialog isOpen={isOpen} onClose={isLoading ? () => {} : onClose} maxWidth="sm">
+    <Dialog isOpen={isOpen} onClose={onClose} closeDisabled={isLoading} maxWidth="sm"
+      labelledBy={titleId} describedBy={messageId} initialFocus={cancelButton}>
       <div className="flex flex-col items-center text-center">
         <div className={`w-12 h-12 rounded-full ${bg} flex items-center justify-center mb-4`}>
           {icon}
         </div>
 
-        <h3 className="text-base font-semibold text-slate-900 mb-2">
+        <h3 id={titleId} className="text-base font-semibold text-slate-900 mb-2">
           {title}
         </h3>
 
-        <p className="text-xs text-slate-600 mb-6 leading-relaxed">
+        <p id={messageId} className="text-xs text-slate-600 mb-6 leading-relaxed">
           {message}
         </p>
 
         <div className="flex items-center justify-center gap-3 w-full">
           <Button
+            ref={cancelButton}
             type="button"
             variant="outline"
             onClick={onClose}

@@ -1,7 +1,488 @@
-import {AdvancedFilters,optionsFrom} from '../../components/layout/AdvancedFilters';
-import {Select} from '../../components/ui/Select';
+import { useState } from 'react';
+import { Plus, Mail, Phone, MapPin } from 'lucide-react';
+import { DetailField } from '../../components/data/DetailField';
+import { EstadoConfirmDialog } from '../../components/data/EstadoConfirmDialog';
+import { EmptyRecords } from '../../components/data/EmptyRecords';
+import { StatusBadge } from '../../components/data/StatusBadge';
+import { TableActions } from '../../components/data/TableActions';
 import { ModalFormSection } from '../../components/forms/ModalFormSection';
-import {useState} from 'react';import {Plus} from 'lucide-react';import {PageContainer} from '../../components/layout/PageContainer';import {PageToolbar} from '../../components/layout/PageToolbar';import {ListFilters} from '../../components/layout/ListFilters';import {RecordCards} from '../../components/data/RecordCards';import {StatusBadge} from '../../components/data/StatusBadge';import {TableActions} from '../../components/data/TableActions';import {DetailField} from '../../components/data/DetailField';import {EstadoConfirmDialog} from '../../components/data/EstadoConfirmDialog';import {RecordFormDialog} from '../../components/forms/RecordFormDialog';import {Dialog} from '../../components/ui/Dialog';import {Button} from '../../components/ui/Button';import {Input} from '../../components/ui/Input';import {QueryState} from '../../components/ui/QueryState';import {useResource} from '../../hooks/useResource';import {useEstadoRegistro} from '../../hooks/useEstadoRegistro';import {ventasService} from '../../services/ventasService';import type {Cliente} from '../../types/ventas';
-const fields=[['ruc','RUC',11],['razonSocial','Razón social',255],['correoElectronico','Correo electrónico',255],['telefono','Teléfono',20],['direccion','Dirección',255],['ubigeo','Ubigeo',6],['departamento','Departamento',50],['provincia','Provincia',50],['distrito','Distrito',50]] as const;
-function ClienteForm({record,onClose,onSaved}:{record:Cliente|null;onClose:()=>void;onSaved:()=>void}){const [values,setValues]=useState(()=>Object.fromEntries(fields.map(([k])=>[k,record?.[k]??''])));return <RecordFormDialog title={record?'Editar cliente':'Nuevo cliente'} description="Registra los datos comerciales del cliente." submitText={record?'Guardar cambios':'Registrar cliente'} onClose={onClose} onSaved={onSaved} onSave={()=>{const data=Object.fromEntries(fields.filter(([k])=>!record||!['ruc'].includes(k)).map(([k])=>[k,values[k].trim()]));return ventasService.guardarCliente(data,record?.id)}}><ModalFormSection title="Información comercial">{fields.filter((_,i)=>[0, 1].includes(i)).map(([k,label,max])=><Input key={k} id={`cliente-${k}`} label={label} maxLength={max} required={['ruc','razonSocial'].includes(k)} type={k==='correoElectronico'?'email':'text'} disabled={!!record&&['ruc'].includes(k)} value={values[k]} onChange={e=>setValues(v=>({...v,[k]:e.target.value}))}/>)}</ModalFormSection><ModalFormSection title="Información de contacto">{fields.filter((_,i)=>[2, 3].includes(i)).map(([k,label,max])=><Input key={k} id={`cliente-${k}`} label={label} maxLength={max} required={['ruc','razonSocial'].includes(k)} type={k==='correoElectronico'?'email':'text'} disabled={!!record&&['ruc'].includes(k)} value={values[k]} onChange={e=>setValues(v=>({...v,[k]:e.target.value}))}/>)}</ModalFormSection><ModalFormSection title="Ubicación">{fields.filter((_,i)=>[4, 5, 6, 7, 8].includes(i)).map(([k,label,max])=><Input key={k} id={`cliente-${k}`} label={label} maxLength={max} required={['ruc','razonSocial'].includes(k)} type={k==='correoElectronico'?'email':'text'} disabled={!!record&&['ruc'].includes(k)} value={values[k]} onChange={e=>setValues(v=>({...v,[k]:e.target.value}))}/>)}</ModalFormSection></RecordFormDialog>}
-export function ClientesView(){const r=useResource<Cliente[]>('/api/cliente/listarTodo');const [search,setSearch]=useState(''),[status,setStatus]=useState('todos'),[order,setOrder]=useState('asc');const [departamento,set_departamento]=useState(''),[provincia,set_provincia]=useState(''),[distrito,set_distrito]=useState('');const [form,setForm]=useState<{record:Cliente|null}|null>(null);const [detail,setDetail]=useState<Cliente|null>(null);const estado=useEstadoRegistro<Cliente>(ventasService.estadoCliente,r.reload);const rows=(r.data??[]).filter(x=>[x.razonSocial,x.ruc,x.correoElectronico,x.telefono].join(' ').toLowerCase().includes(search.toLowerCase())&&(!departamento||x.departamento===departamento)&&(!provincia||x.provincia===provincia)&&(!distrito||x.distrito===distrito)&&(status==='todos'||x.estado===(status==='activo'))).sort((a,b)=>(order==='asc'?1:-1)*a.razonSocial.localeCompare(b.razonSocial));return <PageContainer header={<><PageToolbar filters={<ListFilters search={search} onSearch={setSearch} status={status} onStatus={setStatus} order={order} onOrder={setOrder} onReload={()=>{setSearch('');setStatus('todos');setOrder('asc');set_departamento('');set_provincia('');set_distrito('');r.reload()}}><AdvancedFilters count={[departamento,provincia,distrito].filter(Boolean).length}><Select label="Departamento" value={departamento} onChange={e=>set_departamento(e.target.value)} options={optionsFrom((r.data??[]).map(x=>x.departamento),'Todos')}/><Select label="Provincia" value={provincia} onChange={e=>set_provincia(e.target.value)} options={optionsFrom((r.data??[]).map(x=>x.provincia),'Todos')}/><Select label="Distrito" value={distrito} onChange={e=>set_distrito(e.target.value)} options={optionsFrom((r.data??[]).map(x=>x.distrito),'Todos')}/></AdvancedFilters></ListFilters>}><Button size="sm" onClick={()=>setForm({record:null})}><Plus size={15}/>Nuevo cliente</Button></PageToolbar></>}><QueryState {...r}/>{!r.loading&&!r.error&&<RecordCards<Cliente> onDetail={setDetail} detailLabel="Ver cliente" rows={rows} columns={[{key:'nombre',label:'Cliente',render:x=>x.razonSocial},{key:'doc',label:'Documento',render:x=>x.ruc},{key:'telefono',label:'Teléfono',render:x=>x.telefono||'—'},{key:'estado',label:'Estado',render:x=><StatusBadge active={x.estado}/>},{key:'acciones',label:'',render:x=><TableActions active={x.estado} onEdit={()=>setForm({record:x})} onToggle={()=>estado.setTarget(x)}/>}]}/>} {form&&<ClienteForm record={form.record} onClose={()=>setForm(null)} onSaved={r.reload}/>}<Dialog isOpen={!!detail} onClose={()=>setDetail(null)} title="Detalle del cliente" maxWidth="xl">{detail&&<div className="grid grid-cols-2 gap-4">{fields.map(([k,l])=><DetailField key={k} label={l} value={detail[k]}/>)}<DetailField label="Estado" value={detail.estado?'Activo':'Inactivo'}/></div>}</Dialog><EstadoConfirmDialog target={estado.target} busy={estado.busy} onClose={()=>estado.setTarget(null)} onConfirm={estado.confirm}/></PageContainer>}
+import { RecordFormDialog } from '../../components/forms/RecordFormDialog';
+import { UnderlineInput } from '../../components/forms/UnderlineInput';
+import { AdvancedFilters, optionsFrom } from '../../components/layout/AdvancedFilters';
+import { ListFilters } from '../../components/layout/ListFilters';
+import { PageContainer } from '../../components/layout/PageContainer';
+import { PageToolbar } from '../../components/layout/PageToolbar';
+import { Button } from '../../components/ui/Button';
+import { Dialog } from '../../components/ui/Dialog';
+import { QueryState } from '../../components/ui/QueryState';
+import { Select } from '../../components/ui/Select';
+import { useEstadoRegistro } from '../../hooks/useEstadoRegistro';
+import { useResource } from '../../hooks/useResource';
+import { ventasService } from '../../services/ventasService';
+import type { Cliente } from '../../types/ventas';
+
+const fields = [
+  ['ruc', 'RUC', 11, '11 dígitos'],
+  ['razonSocial', 'Razón social', 255, 'Nombre de la empresa'],
+  ['correoElectronico', 'Correo electrónico', 255, 'correo@empresa.pe'],
+  ['telefono', 'Teléfono', 20, '999 999 999'],
+  ['direccion', 'Dirección', 255, 'Av., calle, número'],
+  ['ubigeo', 'Ubigeo', 6, '6 dígitos'],
+  ['departamento', 'Departamento', 50, 'Ej. Lima'],
+  ['provincia', 'Provincia', 50, 'Ej. Lima'],
+  ['distrito', 'Distrito', 50, 'Ej. Ate'],
+] as const;
+
+type FieldKey = typeof fields[number][0];
+const fieldByKey = Object.fromEntries(fields.map(([key, ...configuration]) => [key, configuration]));
+
+function ClienteForm({ record, onClose, onSaved }: { record: Cliente | null; onClose: () => void; onSaved: () => void }) {
+  const [initial] = useState(() => Object.fromEntries(fields.map(([key]) => [key, record?.[key] ?? ''])));
+  const [values, setValues] = useState(initial);
+  const dirty = fields.some(([key]) => values[key] !== initial[key]);
+
+  function field(key: FieldKey, wide = false) {
+    const [label, limit, placeholder] = fieldByKey[key];
+    const isRuc = key === 'ruc';
+    const numeric = isRuc || key === 'ubigeo';
+    const validateLength = numeric && (!record || values[key] !== initial[key]);
+
+    return (
+      <div className={wide ? 'min-w-0 sm:col-span-2' : 'min-w-0'}>
+        <UnderlineInput
+          id={`cliente-${key}`}
+          label={label}
+          counter={isRuc ? limit : undefined}
+          maxLength={numeric ? undefined : limit}
+          required={isRuc || key === 'razonSocial'}
+          disabled={!!record && isRuc}
+          type={key === 'correoElectronico' ? 'email' : key === 'telefono' ? 'tel' : 'text'}
+          inputMode={numeric ? 'numeric' : undefined}
+          pattern={validateLength ? `[0-9]{${limit}}` : undefined}
+          title={validateLength ? `Debe contener ${limit} dígitos` : undefined}
+          placeholder={placeholder}
+          value={values[key]}
+          onChange={event => {
+            const value = event.currentTarget.value;
+            setValues(current => ({ ...current, [key]: numeric ? value.replace(/\D/g, '').slice(0, limit) : value }));
+          }}
+        />
+      </div>
+    );
+  }
+
+  function save() {
+    if (!values.razonSocial.trim()) throw new Error('La razón social es obligatoria.');
+    const data = Object.fromEntries(fields.filter(([key]) => !record || key !== 'ruc').map(([key]) => [key, values[key].trim()]));
+    return ventasService.guardarCliente(data, record?.id);
+  }
+
+  return (
+    <RecordFormDialog
+      title={record ? 'Editar cliente' : 'Nuevo cliente'}
+      submitText={record ? 'Guardar cambios' : 'Registrar cliente'}
+      compact
+      maxWidth="3xl"
+      dirty={dirty}
+      onClose={onClose}
+      onSaved={onSaved}
+      onSave={save}
+    >
+      <ModalFormSection title="Datos del cliente" columns={3} compact>
+        {field('ruc')}{field('razonSocial', true)}
+        {field('telefono')}{field('correoElectronico', true)}
+      </ModalFormSection>
+      <ModalFormSection title="Domicilio fiscal" columns={3} compact>
+        {field('direccion', true)}{field('departamento')}
+        {field('provincia')}{field('distrito')}{field('ubigeo')}
+      </ModalFormSection>
+    </RecordFormDialog>
+  );
+}
+function ClienteDetail({
+  cliente,
+  onClose,
+}: {
+  cliente: Cliente;
+  onClose: () => void;
+}) {
+  const format = (value?: string | null) =>
+    value?.trim() || 'No registrado';
+
+  return (
+    <Dialog
+      isOpen
+      onClose={onClose}
+      title="Detalle del cliente"
+      maxWidth="3xl"
+      compact
+      flushBody
+    >
+      <div className="min-h-0 overflow-y-auto px-6 py-4 space-y-4">
+
+        {/* Identidad comercial */}
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0 space-y-1.5">
+            <p className="text-xs font-medium tracking-wide text-slate-500">
+              RAZÓN SOCIAL
+            </p>
+
+            <h3 className="break-words text-xl font-semibold tracking-tight text-slate-900">
+              {cliente.razonSocial}
+            </h3>
+
+            <span className="inline-flex rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
+              RUC&nbsp; {cliente.ruc}
+            </span>
+          </div>
+
+          <div className="shrink-0">
+            <StatusBadge active={cliente.estado} />
+          </div>
+        </div>
+
+        {/* Información de contacto */}
+        <section className="space-y-3 border-t border-slate-200 pt-3">
+          <h4 className="text-sm font-semibold text-slate-800">
+            Información de contacto
+          </h4>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+
+            <div className="flex min-w-0 items-center gap-3 sm:col-span-2">
+              <Mail
+                size={18}
+                className="shrink-0 text-slate-500"
+              />
+
+              <DetailField
+                label="Correo electrónico"
+                value={format(cliente.correoElectronico)}
+              />
+            </div>
+
+            <div className="flex min-w-0 items-center gap-3">
+              <Phone
+                size={18}
+                className="shrink-0 text-slate-500"
+              />
+
+              <DetailField
+                label="Teléfono"
+                value={format(cliente.telefono)}
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Domicilio fiscal */}
+        <section className="space-y-3 border-t border-slate-200 pt-3">
+          <div className="flex items-center gap-2">
+            <MapPin size={16} className="text-slate-500" />
+
+            <h4 className="text-sm font-semibold text-slate-800">
+              Domicilio fiscal
+            </h4>
+          </div>
+
+          <div className="grid grid-cols-1 gap-x-5 gap-y-3 sm:grid-cols-3">
+            <div className="min-w-0 sm:col-span-2">
+              <DetailField
+                label="Dirección"
+                value={format(cliente.direccion)}
+              />
+            </div>
+
+            <DetailField
+              label="Departamento"
+              value={format(cliente.departamento)}
+            />
+
+            <DetailField
+              label="Provincia"
+              value={format(cliente.provincia)}
+            />
+
+            <DetailField
+              label="Distrito"
+              value={format(cliente.distrito)}
+            />
+
+            <DetailField
+              label="Ubigeo"
+              value={format(cliente.ubigeo)}
+            />
+          </div>
+        </section>
+      </div>
+
+      {/* Pie del modal */}
+      <div className="flex shrink-0 justify-end border-t border-slate-200 px-6 py-3">
+        <button
+          type="button"
+          onClick={onClose}
+          className="
+            rounded-lg border border-slate-300
+            bg-white px-4 py-2 text-xs font-medium
+            text-slate-700 transition-colors
+            hover:bg-slate-50
+            focus-visible:outline-none
+            focus-visible:ring-2
+            focus-visible:ring-blue-500
+          "
+        >
+          Cerrar
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+function ClienteCard({
+  cliente,
+  onDetail,
+  onEdit,
+  onToggle,
+}: {
+  cliente: Cliente;
+  onDetail: () => void;
+  onEdit: () => void;
+  onToggle: () => void;
+}) {
+  return (
+    <article className="rounded-xl border border-slate-200 bg-white px-4 py-3">
+      <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap">
+
+        {/* Información del cliente */}
+        <div className="min-w-0 flex-1 space-y-1">
+
+          <h3 className="break-words text-sm font-semibold text-slate-900">
+            {cliente.razonSocial}
+          </h3>
+
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+
+            <span>RUC: {cliente.ruc}</span>
+            
+            {cliente.telefono && (
+              <>
+                <span
+                  className="text-slate-300"
+                  aria-hidden="true"
+                >
+                  ·
+                </span>
+
+                <span>Telefono: </span>
+                <span>{cliente.telefono}</span>
+              </>
+            )}
+
+            {cliente.correoElectronico && (
+              <>
+                <span
+                  className="text-slate-300"
+                  aria-hidden="true"
+                >
+                  ·
+                </span>
+                <span>Correo Electronico: </span>
+                <span className="break-all">
+                  {cliente.correoElectronico}
+                </span>
+              </>
+            )}
+
+          </div>
+        </div>
+
+        {/* Estado y acciones */}
+        <div className="ml-auto flex shrink-0 items-center gap-3">
+
+          <StatusBadge active={cliente.estado} />
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onDetail}
+          >
+            Ver cliente
+          </Button>
+
+          <TableActions
+            active={cliente.estado}
+            onEdit={onEdit}
+            onToggle={onToggle}
+          />
+
+        </div>
+      </div>
+    </article>
+  );
+}
+export function ClientesView() {
+  const r = useResource<Cliente[]>('/api/cliente/listarTodo');
+
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('todos');
+  const [order, setOrder] = useState('asc');
+
+  const [departamento, set_departamento] = useState('');
+  const [provincia, set_provincia] = useState('');
+  const [distrito, set_distrito] = useState('');
+
+  const [form, setForm] = useState<{
+    record: Cliente | null;
+  } | null>(null);
+
+  const [detail, setDetail] = useState<Cliente | null>(null);
+
+  const estado = useEstadoRegistro<Cliente>(
+    ventasService.estadoCliente,
+    r.reload
+  );
+
+  const rows = (r.data ?? [])
+    .filter(
+      x =>
+        [
+          x.razonSocial,
+          x.ruc,
+          x.correoElectronico,
+          x.telefono,
+        ]
+          .join(' ')
+          .toLowerCase()
+          .includes(search.toLowerCase()) &&
+        (!departamento || x.departamento === departamento) &&
+        (!provincia || x.provincia === provincia) &&
+        (!distrito || x.distrito === distrito) &&
+        (status === 'todos' || x.estado === (status === 'activo'))
+    )
+    .sort(
+      (a, b) =>
+        (order === 'asc' ? 1 : -1) *
+        a.razonSocial.localeCompare(b.razonSocial)
+    );
+
+  function handleReload() {
+    setSearch('');
+    setStatus('todos');
+    setOrder('asc');
+    set_departamento('');
+    set_provincia('');
+    set_distrito('');
+    r.reload();
+  }
+
+  return (
+    <PageContainer
+      header={
+        <PageToolbar
+          filters={
+            <ListFilters
+              search={search}
+              onSearch={setSearch}
+              status={status}
+              onStatus={setStatus}
+              order={order}
+              onOrder={setOrder}
+              onReload={handleReload}
+            >
+              <AdvancedFilters
+                count={
+                  [departamento, provincia, distrito]
+                    .filter(Boolean).length
+                }
+              >
+                <Select
+                  label="Departamento"
+                  value={departamento}
+                  onChange={e => set_departamento(e.target.value)}
+                  options={optionsFrom(
+                    (r.data ?? []).map(x => x.departamento),
+                    'Todos'
+                  )}
+                />
+
+                <Select
+                  label="Provincia"
+                  value={provincia}
+                  onChange={e => set_provincia(e.target.value)}
+                  options={optionsFrom(
+                    (r.data ?? []).map(x => x.provincia),
+                    'Todos'
+                  )}
+                />
+
+                <Select
+                  label="Distrito"
+                  value={distrito}
+                  onChange={e => set_distrito(e.target.value)}
+                  options={optionsFrom(
+                    (r.data ?? []).map(x => x.distrito),
+                    'Todos'
+                  )}
+                />
+              </AdvancedFilters>
+            </ListFilters>
+          }
+        >
+          <Button
+            size="sm"
+            onClick={() => setForm({ record: null })}
+          >
+            <Plus size={15} />
+            Nuevo cliente
+          </Button>
+        </PageToolbar>
+      }
+    >
+      <QueryState {...r} />
+
+      {/* Listado de clientes */}
+      {!r.loading && !r.error && (
+        rows.length > 0 ? (
+          <div className="space-y-2">
+            {rows.map(cliente => (
+              <ClienteCard
+                key={cliente.id}
+                cliente={cliente}
+                onDetail={() => setDetail(cliente)}
+                onEdit={() => setForm({ record: cliente })}
+                onToggle={() => estado.setTarget(cliente)}
+              />
+            ))}
+          </div>
+        ) : (
+          <EmptyRecords />
+        )
+      )}
+
+      {/* Registro y edición */}
+      {form && (
+        <ClienteForm
+          record={form.record}
+          onClose={() => setForm(null)}
+          onSaved={r.reload}
+        />
+      )}
+
+      {/* Información del cliente */}
+      {detail && (
+        <ClienteDetail
+          cliente={detail}
+          onClose={() => setDetail(null)}
+        />
+      )}
+
+      {/* Confirmación de cambio de estado */}
+      <EstadoConfirmDialog
+        target={estado.target}
+        busy={estado.busy}
+        onClose={() => estado.setTarget(null)}
+        onConfirm={estado.confirm}
+      />
+    </PageContainer>
+  );
+}

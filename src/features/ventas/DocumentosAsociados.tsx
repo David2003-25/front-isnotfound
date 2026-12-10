@@ -1,3 +1,93 @@
-import {useState} from 'react';import {RecordFormDialog} from '../../components/forms/RecordFormDialog';import {Input} from '../../components/ui/Input';import {Select} from '../../components/ui/Select';import {QueryState} from '../../components/ui/QueryState';import {useResource} from '../../hooks/useResource';import {httpClient} from '../../services/httpClient';import {options} from './VentaForm';import type {Comprobante,DocumentoVenta,VentaLogistica} from '../../types/ventas';import type {OpcionAlmacen} from '../../types/compras';
-export function NotaForm({venta,credito,onClose,onSaved}:{venta:DocumentoVenta;credito:boolean;onClose:()=>void;onSaved:()=>void}){const facturaId=venta.factura?.id??'';const [motivo,M]=useState(credito?'CANCELACION_PARCIAL':'CARGOS_ADICIONALES'),[obs,O]=useState(''),[cargo,C]=useState(''),[dev,D]=useState(''),[amount,A]=useState<Record<string,string>>({});const fact=useResource<Comprobante>(`/api/comprobante/buscar/${facturaId}`);const quantity=['CANCELACION_PARCIAL','DEVOLUCION'].includes(motivo),automatic=['ANULACION_OPERACION','CARGOS_ADICIONALES'].includes(motivo);const motives=credito?['ANULACION_OPERACION','CANCELACION_PARCIAL','DESCUENTO','DEVOLUCION','CORRECCION_PRECIO']:['CORRECCION_PRECIO','CARGOS_ADICIONALES'];return <RecordFormDialog title={credito?'Nota de crédito':'Nota de débito'} onClose={onClose} onSaved={onSaved} onSave={async()=>{if(!fact.data)throw new Error('Carga la factura.');const detalles=automatic?[]:fact.data.detalles.filter(d=>Number(amount[d.id])>0).map(d=>({detalleFacturaId:d.id,...(quantity?{cantidad:amount[d.id]}:{montoAjuste:amount[d.id]})}));if(!automatic&&!detalles.length)throw new Error('Ingresa al menos un detalle.');if(motivo==='DEVOLUCION'&&!dev)throw new Error('Selecciona una devolución.');if(motivo==='CARGOS_ADICIONALES'&&!(Number(cargo)>0))throw new Error('Ingresa un cargo positivo.');await httpClient(`/api/comprobante/${credito?'notaCredito':'notaDebito'}`,{method:'POST',data:{facturaId,motivo,observaciones:obs||null,devolucionId:motivo==='DEVOLUCION'?dev:null,otrosCargos:motivo==='CARGOS_ADICIONALES'?cargo:null,detalles}})}}><p className="text-sm">Factura: {venta.factura?.numeroCompleto}</p><QueryState {...fact}/><Select label="Motivo" value={motivo} options={motives.map(x=>({value:x,label:x.replaceAll('_',' ')}))} onChange={e=>{M(e.target.value);A({});D('');C('')}}/><Input label="Observaciones" value={obs} onChange={e=>O(e.target.value)}/>{motivo==='DEVOLUCION'&&<Select required label="Devolución" value={dev} options={options(venta.devoluciones??[],x=>x.numeroCompleto)} onChange={e=>D(e.target.value)}/>}{motivo==='CARGOS_ADICIONALES'?<Input required label="Otros cargos" type="number" min="0.01" step="0.01" value={cargo} onChange={e=>C(e.target.value)}/>:motivo==='ANULACION_OPERACION'?<p className="text-sm">Se anularán las cantidades pendientes según las reglas del backend.</p>:fact.data?.detalles.map(d=><Input key={d.id} label={`${d.nombreProducto} — ${quantity?'Cantidad':'Ajuste monetario neto'} (facturado: ${d.cantidad})`} type="number" min="0" step={quantity?'0.001':'0.01'} value={amount[d.id]??''} onChange={e=>A(old=>({...old,[d.id]:e.target.value}))}/>)}</RecordFormDialog>}
-export function GreForm({ventaId,onClose,onSaved}:{ventaId:string;onClose:()=>void;onSaved:()=>void}){const sale=useResource<VentaLogistica>(`/api/venta/${ventaId}/pendientesDespacho`),warehouses=useResource<OpcionAlmacen[]>('/api/almacen/listarActivos');const [alm,H]=useState(''),[mod,M]=useState('PUBLICO'),[values,V]=useState<Record<string,string>>({}),[qty,Q]=useState<Record<string,string>>({});const wh=warehouses.data?.find(x=>x.id===alm);const fields=mod==='PUBLICO'?[['transportistaRuc','RUC transportista'],['transportistaRazonSocial','Razón social transportista']]:[['placaVehiculo','Placa'],['conductorDni','DNI conductor'],['conductorNombre','Nombre conductor'],['conductorLicencia','Licencia']];return <RecordFormDialog title="Generar GRE" onClose={onClose} onSaved={onSaved} onSave={async()=>{if(!sale.data||!wh)throw new Error('Selecciona un almacén válido.');const detalles=sale.data.detalles.filter(d=>Number(qty[d.detalleVentaId])>0).map(d=>({detalleVentaId:d.detalleVentaId,cantidad:qty[d.detalleVentaId]}));if(!detalles.length||sale.data.detalles.some(d=>Number(qty[d.detalleVentaId])>d.pendiente))throw new Error('Revisa las cantidades pendientes.');await httpClient('/api/gre/registrar',{method:'POST',data:{ventaId,almacenOrigenId:alm,modalidadTransporte:mod,...Object.fromEntries(fields.map(([k])=>[k,values[k]||null])),direccionLlegada:values.direccionLlegada??sale.data.clienteDireccion,ubigeoLlegada:values.ubigeoLlegada??sale.data.clienteUbigeo,observaciones:values.observaciones||null,detalles}})}}><QueryState {...sale}/><QueryState {...warehouses}/><Select required label="Almacén de origen" value={alm} options={options(warehouses.data??[],x=>`${x.codigo} — ${x.sucursalNombre}`)} onChange={e=>{H(e.target.value)}}/><Select label="Modalidad" value={mod} options={[{value:'PUBLICO',label:'Público'},{value:'PRIVADO',label:'Privado'}]} onChange={e=>M(e.target.value)}/><div className="grid grid-cols-2 gap-3">{[...fields,['direccionLlegada','Dirección de llegada'],['ubigeoLlegada','Ubigeo de llegada'],['observaciones','Observaciones']].map(([k,l])=><Input key={k} label={l} required={k!=='observaciones'&&k!=='ubigeoLlegada'} value={values[k]??(k==='direccionLlegada'?sale.data?.clienteDireccion:k==='ubigeoLlegada'?sale.data?.clienteUbigeo:'')??''} onChange={e=>V(old=>({...old,[k]:e.target.value}))}/>)}</div>{sale.data?.detalles.filter(d=>d.pendiente>0).map(d=><Input key={d.detalleVentaId} label={`${d.nombreProducto} — pendiente ${d.pendiente} ${d.unidadBase}`} type="number" min="0" max={d.pendiente} step="0.001" value={qty[d.detalleVentaId]??''} onChange={e=>Q(old=>({...old,[d.detalleVentaId]:e.target.value}))}/>)}</RecordFormDialog>}
+import { useId, useState } from 'react';
+import { parseDiscount, parseQuantity } from '../../components/comercial/calculoImportes';
+import { importeDocumento } from '../../components/comercial/formatoDocumento';
+import { ModalFormSection } from '../../components/forms/ModalFormSection';
+import { RecordFormDialog } from '../../components/forms/RecordFormDialog';
+import { UnderlineInput } from '../../components/forms/UnderlineInput';
+import { UnderlineSelect } from '../../components/forms/UnderlineSelect';
+import { QueryState } from '../../components/ui/QueryState';
+import { useResource } from '../../hooks/useResource';
+import { ventasService } from '../../services/ventasService';
+import type { Comprobante, DocumentoResumen, MotivoNota, VentaResponse } from '../../types/ventas';
+import { MovementProduct, MovementTable, tableNumber } from '../movimientos/MovimientoFields';
+import { esMotivoCredito, motivosCredito, notaCreditoPayload, notaDebitoPayload } from './notaFormulario';
+import { options } from './opciones';
+
+const motiveLabels = {
+  ANULACION_OPERACION: 'Anulación de la operación', CANCELACION_PARCIAL: 'Cancelación parcial',
+  DESCUENTO: 'Descuento', DEVOLUCION: 'Devolución', CORRECCION_PRECIO: 'Corrección de precio',
+} satisfies Record<MotivoNota, string>;
+
+function NoteRow({ detail, currency, byQuantity, value, update }: {
+  detail: Comprobante['detalles'][number]; currency: Comprobante['moneda']; byQuantity: boolean; value: string; update: (value: string) => void;
+}) {
+  const errorId = useId();
+  const invalid = value !== '' && (byQuantity ? parseQuantity(value) : parseDiscount(value)) === null;
+  const label = byQuantity ? 'Cantidad' : 'Monto del ajuste neto';
+  return <tr>
+    <td className="px-2 py-1.5"><MovementProduct name={detail.nombreProducto} code={detail.codigoProducto} unit={detail.unidadMedida}/></td>
+    <td className={`${tableNumber} whitespace-nowrap`}>{byQuantity ? detail.cantidad : importeDocumento(detail.total, currency)}</td>
+    <td className={`${tableNumber} w-[32%]`}>
+      <UnderlineInput type="number" min="0" step={byQuantity ? '0.001' : '0.01'} inputMode="decimal" className="min-w-[82px] text-right tabular-nums"
+        value={value} aria-label={`${label} de ${detail.nombreProducto}`} aria-invalid={invalid}
+        aria-describedby={invalid ? errorId : undefined} onChange={e => update(e.target.value)}/>
+      {invalid && <p id={errorId} className="mt-1 text-xs text-rose-700" role="status">Usa un valor válido de hasta {byQuantity ? 'tres' : 'dos'} decimales.</p>}
+    </td>
+  </tr>;
+}
+
+export function NotaForm({ venta, factura, credito, onClose, onSaved }: {
+  venta: VentaResponse; factura: DocumentoResumen; credito: boolean; onClose: () => void; onSaved: () => void;
+}) {
+  const [motivoCredito, setMotivoCredito] = useState<MotivoNota>('CANCELACION_PARCIAL');
+  const [observaciones, setObservaciones] = useState('');
+  const [devolucionId, setDevolucionId] = useState('');
+  const [valores, setValores] = useState<Record<string, string>>({});
+  const fact = useResource<Comprobante>(`/api/comprobante/buscar/${encodeURIComponent(factura.id)}`);
+  const invoice = fact.data;
+  const motivo = credito ? motivoCredito : 'CORRECCION_PRECIO';
+  const porCantidad = motivo === 'CANCELACION_PARCIAL' || motivo === 'DEVOLUCION';
+  const tipo = credito ? 'nota de crédito' : 'nota de débito';
+  const dirty = (credito && motivoCredito !== 'CANCELACION_PARCIAL') || !!observaciones || !!devolucionId || Object.values(valores).some(Boolean);
+
+  function save() {
+    if (fact.loading || fact.error || !invoice) throw new Error('Carga la factura.');
+    const draft = { facturaId: factura.id, observaciones, detalles: invoice.detalles, valores };
+    return credito ? ventasService.emitirNotaCredito(notaCreditoPayload(draft, motivoCredito, devolucionId))
+      : ventasService.emitirNotaDebito(notaDebitoPayload(draft));
+  }
+
+  const canSubmit = !!invoice && (motivo === 'ANULACION_OPERACION'
+    || !!invoice.detalles.length && (motivo !== 'DEVOLUCION' || !!venta.devoluciones.length));
+
+  return <RecordFormDialog compact maxWidth="3xl" guardNavigation title={`Nueva ${tipo}`} submitText={`Emitir ${tipo}`} showRequiredLegend={credito}
+    dirty={dirty} onClose={onClose} onSaved={onSaved} onSave={save} canSubmit={canSubmit}>
+    <ModalFormSection compact>
+      <UnderlineInput label="Factura de origen" value={factura.numeroCompleto} readOnly/>
+      {credito ? <UnderlineSelect required label="Motivo" value={motivo}
+        options={motivosCredito.map(value => ({ value, label: motiveLabels[value] }))} onChange={e => {
+          const value = e.target.value;
+          if (!esMotivoCredito(value) || value === motivoCredito) return;
+          setMotivoCredito(value);
+          setValores({});
+          setDevolucionId('');
+        }}/>
+        : <UnderlineInput label="Motivo" value={motiveLabels.CORRECCION_PRECIO} readOnly/>}
+      {motivo === 'DEVOLUCION' && <UnderlineSelect required label="Devolución" value={devolucionId}
+        options={options(venta.devoluciones, item => item.numeroCompleto)} onChange={e => setDevolucionId(e.target.value)}/>}
+      {motivo === 'DEVOLUCION' && !venta.devoluciones.length && <p className="col-span-full text-xs text-slate-600">Esta venta no tiene devoluciones registradas.</p>}
+    </ModalFormSection>
+    <ModalFormSection compact columns={1} title={motivo === 'ANULACION_OPERACION' ? undefined : 'Productos afectados'}>
+      <QueryState {...fact}/>
+      {motivo === 'ANULACION_OPERACION' ? <p className="text-[13px] text-slate-600">Se anularán las cantidades pendientes según las reglas del backend.</p>
+        : invoice && (invoice.detalles.length ? <MovementTable label="Productos afectados" headings={[
+          { label: 'Producto' }, { label: porCantidad ? 'Facturada' : 'Importe original', numeric: true },
+          { label: porCantidad ? 'Cantidad' : 'Monto del ajuste neto', numeric: true },
+        ]}>
+          {invoice.detalles.map(item => <NoteRow key={item.id} detail={item} currency={invoice.moneda} byQuantity={porCantidad} value={valores[item.id] ?? ''}
+            update={value => setValores(old => ({ ...old, [item.id]: value }))}/>)}
+        </MovementTable> : <p className="text-[13px] text-slate-600">La factura no contiene productos.</p>)}
+      <UnderlineInput label="Observaciones" value={observaciones} onChange={e => setObservaciones(e.target.value)}/>
+    </ModalFormSection>
+  </RecordFormDialog>;
+}

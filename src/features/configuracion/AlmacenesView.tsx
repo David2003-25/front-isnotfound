@@ -7,6 +7,7 @@ import { TableActions } from '../../components/data/TableActions';
 import { ModalFormSection } from '../../components/forms/ModalFormSection';
 import { RecordFormDialog } from '../../components/forms/RecordFormDialog';
 import { UnderlineInput } from '../../components/forms/UnderlineInput';
+import { identificadorInput } from '../../components/forms/identificadorInput';
 import { UnderlineSelect } from '../../components/forms/UnderlineSelect';
 import { ListFilters } from '../../components/layout/ListFilters';
 import { PageContainer } from '../../components/layout/PageContainer';
@@ -24,7 +25,7 @@ import { HttpError } from '../../services/httpClient';
 import { almacenAdministracionUrl, almacenesAdministracionUrl, sucursalesActivasUrl, sucursalesEmpresaUrl, usuariosPorSucursalUrl } from '../../services/rutasAdministrativas';
 import type { Almacen, CrearAlmacen, Sucursal } from '../../types/configuracion';
 import type { Usuario } from '../../types/seguridad';
-import { camposModificados, codigoComercial } from '../../utils/identificadores';
+import { camposModificados, codigoComercial, esUbigeoValido } from '../../utils/identificadores';
 import { deSucursal, opcionesSucursales, responsablesActivos } from './sucursales';
 
 interface FormProps {
@@ -71,7 +72,7 @@ function AlmacenForm({ row, sucursales, onClose, onSaved }: FormProps & {
     if (!row && !sucursales.some(sucursal => sucursal.id === sucursalId)) {
       throw new Error('Selecciona una sucursal activa.');
     }
-    if (draft.ubigeo && !/^[0-9]{6}$/.test(draft.ubigeo)) throw new Error('El ubigeo debe contener 6 dígitos.');
+    if (draft.ubigeo && !esUbigeoValido(draft.ubigeo)) throw new Error('El ubigeo debe contener 6 dígitos.');
     const responsableNuevo = canAssign && responsableId && responsableId !== row?.responsableId ? responsableId : null;
     if (responsableNuevo && (users.loading || users.error || !asignables.some(user => user.id === responsableNuevo))) {
       throw new Error('Selecciona un responsable activo de esta sucursal.');
@@ -116,11 +117,8 @@ function AlmacenForm({ row, sucursales, onClose, onSaved }: FormProps & {
     <ModalFormSection title="Ubicación geográfica" columns={3} compact>
       {ubicacion.map(([key, label, placeholder, maxLength]) => <div key={key} className={key === 'ubicacion' ? 'min-w-0 sm:col-span-2' : 'min-w-0'}>
         <UnderlineInput id={`almacen-${key}`} label={label} placeholder={placeholder} maxLength={maxLength}
-          inputMode={key === 'ubigeo' ? 'numeric' : undefined} pattern={key === 'ubigeo' ? '[0-9]{6}' : undefined}
-          value={draft[key] ?? ''} onChange={e => {
-            const value = key === 'ubigeo' ? e.target.value.replace(/\D/g, '') : e.target.value;
-            setDraft(current => ({ ...current, [key]: value }));
-          }}/>
+          value={draft[key] ?? ''} onChange={e => setDraft(current => ({ ...current, [key]: e.target.value }))}
+          {...(key === 'ubigeo' ? identificadorInput(6, value => setDraft(current => ({ ...current, ubigeo: value }))) : {})}/>
       </div>)}
     </ModalFormSection>
   </RecordFormDialog>;

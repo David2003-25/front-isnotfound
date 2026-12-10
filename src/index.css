@@ -28,7 +28,7 @@
   --color-on-tertiary-fixed: #341000;
   --color-primary-fixed: #dbe1ff;
   --color-tertiary-container: #ad5422;
-  --color-primary: #004ac6;
+  --color-primary: #0058bc;
   --color-on-tertiary-fixed-variant: #7a3000;
   --color-on-primary-fixed: #00174b;
   --color-secondary-fixed: #a6f4b5;
@@ -96,13 +96,13 @@ input[type="number"]::-webkit-outer-spin-button {
 .page-breadcrumbs { font-family: "Plus Jakarta Sans", system-ui, sans-serif; }
 
 @media (width < 640px) {
-  .movement-form-shell > aside { width: 52px; min-width: 52px; max-width: 52px; }
-  .movement-form-shell > aside > :first-child { width: 52px; min-width: 52px; height: 64px; min-height: 64px; }
-  .movement-form-shell > aside > :first-child > div { padding: 6px; }
-  .movement-form-shell > aside nav a { justify-content: center; padding-inline: 0; }
-  .movement-form-shell > aside nav a span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .movement-form-shell > div > header { left: 52px; padding-inline: 12px; }
-  .movement-form-shell .page-breadcrumbs [aria-current="page"] { white-space: normal; }
+  .app-shell > aside { width: 52px; min-width: 52px; max-width: 52px; }
+  .app-shell > aside > :first-child { width: 52px; min-width: 52px; height: 64px; min-height: 64px; }
+  .app-shell > aside > :first-child > div { padding: 6px; }
+  .app-shell > aside nav a { justify-content: center; padding-inline: 0; }
+  .app-shell > aside nav a span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .app-shell > div > header { left: 52px; padding-inline: 12px; }
+  .page-breadcrumbs [aria-current="page"] { white-space: normal; }
 }
 
 /* Estilos exclusivos de controles de filtrado. */

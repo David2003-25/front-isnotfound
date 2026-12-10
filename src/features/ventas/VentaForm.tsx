@@ -29,7 +29,6 @@ import type { Cliente, DocumentoVenta, FormaPago, ItemVenta, ProformaResponse } 
 import { fechaEnRango } from '../../utils/fechas';
 import { esCatalogoVenta, productoSinStock, resolveCatalogoVenta } from './catalogoVenta';
 import { options } from './opciones';
-import { proformaRegistradaValida, ventaRegistradaValida } from './registroComercial';
 import { vencimientoValido } from './vencimientoProforma';
 
 const formasPago = [{ value: 'CONTADO', label: 'Contado' }, { value: 'CREDITO', label: 'Crédito' }];
@@ -162,12 +161,10 @@ export function VentaForm({ tipo, origin, onRegistered }: {
       const common = { clienteId: cliente, moneda, items };
       if (venta) {
         const result = await ventasService.registrarVenta({ ...common, formaPago: pago, proformaId: origin?.id ?? null });
-        if (!ventaRegistradaValida(result)) throw new Error('La respuesta de venta es inválida. Revisa el listado para confirmar si se registró.');
         allowNavigation(() => onRegistered(result));
       } else {
         if (!validarVencimiento()) return;
         const result = await ventasService.crearProforma({ ...common, fechaVencimiento: venc || null, observaciones: obs || null });
-        if (!proformaRegistradaValida(result)) throw new Error('La respuesta de proforma es inválida. Revisa el listado para confirmar si se registró.');
         allowNavigation(() => onRegistered(result));
       }
     } catch (e) {

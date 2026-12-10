@@ -1,6 +1,7 @@
 import { AdvancedFilters, optionsFrom } from '../../components/layout/AdvancedFilters';
 import { Select } from '../../components/ui/Select';
 import { UnderlineInput } from '../../components/forms/UnderlineInput';
+import { identificadorInput } from '../../components/forms/identificadorInput';
 import { UnderlineSelect } from '../../components/forms/UnderlineSelect';
 import { ModalFormSection } from '../../components/forms/ModalFormSection';
 import { useState } from 'react';
@@ -21,7 +22,7 @@ import { useResource } from '../../hooks/useResource';
 import { useEstadoRegistro } from '../../hooks/useEstadoRegistro';
 import { comprasService } from '../../services/comprasService';
 import { HttpError } from '../../services/httpClient';
-import { camposModificados } from '../../utils/identificadores';
+import { camposModificados, soloDigitos } from '../../utils/identificadores';
 import type { Proveedor } from '../../types/compras';
 import { esTipoDocumentoProveedor, esTipoRuc, tiposDocumentoProveedor, validarDocumentoProveedor } from './documentoProveedor';
 const fields = [['tipoDocumento', 'Tipo de documento', 20], ['numeroDocumento', 'Número de documento', 20], ['razonSocial', 'Razón social', 255], ['nombreComercial', 'Nombre comercial', 255], ['correoElectronico', 'Correo electrónico', 255], ['telefono', 'Teléfono', 20], ['pais', 'País', 50], ['direccion', 'Dirección', 255], ['contacto', 'Contacto', 100]] as const;
@@ -63,6 +64,10 @@ function ProveedorForm({
         const validarNumero = documento && (!record || cambiaDocumento);
         const ruc = documento && esTipoRuc(values.tipoDocumento);
         const required = key === 'razonSocial' || validarNumero;
+        const change = (value: string) => {
+            if (documento) setDocumentoDuplicado(false);
+            setValues(previous => ({ ...previous, [key]: value }));
+        };
 
         return (
             <div className={`min-w-0 ${className}`}>
@@ -70,11 +75,9 @@ function ProveedorForm({
                     id={`proveedor-${key}`}
                     label={key === 'contacto' ? 'Persona de contacto' : label}
                     placeholder={placeholder}
-                    maxLength={ruc && validarNumero ? 11 : maxLength}
+                    maxLength={maxLength}
                     required={required}
                     readOnly={documento && legadoSinTipo}
-                    inputMode={ruc ? 'numeric' : undefined}
-                    pattern={ruc && validarNumero ? '[0-9]{11}' : undefined}
                     title={ruc && validarNumero ? 'Debe contener 11 dígitos' : undefined}
                     aria-invalid={documento && documentoDuplicado || undefined}
                     type={
@@ -85,10 +88,8 @@ function ProveedorForm({
                                 : 'text'
                     }
                     value={values[key]}
-                    onChange={e => {
-                        if (documento) setDocumentoDuplicado(false);
-                        setValues(previous => ({ ...previous, [key]: e.target.value }));
-                    }}
+                    onChange={e => change(e.target.value)}
+                    {...(ruc ? identificadorInput(11, change, validarNumero ? 11 : null) : {})}
                 />
                 {documento && record && cambiaDocumento && <button type="button"
                     className="mt-1 text-xs font-medium text-primary hover:underline" onClick={() => {
@@ -143,7 +144,10 @@ function ProveedorForm({
                     options={record ? [{ value: values.tipoDocumento, label: values.tipoDocumento || 'Sin tipo registrado' }] : tiposDocumentoProveedor}
                     onChange={e => {
                         setDocumentoDuplicado(false);
-                        setValues(previous => ({ ...previous, tipoDocumento: e.target.value }));
+                        const tipo = e.target.value;
+                        setValues(previous => ({ ...previous, tipoDocumento: tipo,
+                            numeroDocumento: esTipoRuc(tipo) ? soloDigitos(previous.numeroDocumento, 11) : previous.numeroDocumento,
+                        }));
                     }}
                 />
                 {renderField('numeroDocumento', 'Ingresar documento')}
@@ -378,7 +382,7 @@ function ProveedorCard({
 
                     <Button
                         type="button"
-                        variant="outline"
+                        variant="outlinePrimary"
                         size="sm"
                         onClick={onDetail}
                     >

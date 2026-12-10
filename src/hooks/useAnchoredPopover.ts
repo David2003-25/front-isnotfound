@@ -3,7 +3,7 @@ import { useLayoutEffect, type RefObject } from 'react';
 export function useAnchoredPopover(
   open: boolean, setOpen: (open: boolean) => void,
   rootRef: RefObject<HTMLElement | null>, anchorRef: RefObject<HTMLElement | null>,
-  panelRef: RefObject<HTMLElement | null>, minWidth: number, maxHeight: number, matchAnchor = true,
+  panelRef: RefObject<HTMLElement | null>, minWidth: number, maxHeight: number, matchAnchor = true, align: 'start' | 'end' = 'start',
 ) {
   useLayoutEffect(() => {
     const root = rootRef.current;
@@ -29,7 +29,7 @@ export function useAnchoredPopover(
       const below = viewport.clientHeight - rect.bottom - 12;
       const opensAbove = below < Math.min(maxHeight, panel.scrollHeight + 2) && above > below;
       Object.assign(panel.style, {
-        left: `${Math.max(8, Math.min(rect.left, viewport.clientWidth - 8 - width))}px`,
+        left: `${Math.max(8, Math.min(align === 'end' ? rect.right - width : rect.left, viewport.clientWidth - 8 - width))}px`,
         width: `${width}px`,
         top: opensAbove ? 'auto' : `${rect.bottom + 4}px`,
         bottom: opensAbove ? `${viewport.clientHeight - rect.top + 4}px` : 'auto',
@@ -63,5 +63,5 @@ export function useAnchoredPopover(
       resize.disconnect();
       disabled.disconnect();
     };
-  }, [open, setOpen, rootRef, anchorRef, panelRef, minWidth, maxHeight, matchAnchor]);
+  }, [open, setOpen, rootRef, anchorRef, panelRef, minWidth, maxHeight, matchAnchor, align]);
 }

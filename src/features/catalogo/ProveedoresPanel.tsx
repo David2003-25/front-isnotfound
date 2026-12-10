@@ -5,6 +5,7 @@ import { UnderlineSelect } from '../../components/forms/UnderlineSelect';
 import { Button } from '../../components/ui/Button';
 import { QueryState } from '../../components/ui/QueryState';
 import { DataTable } from '../../components/data/DataTable';
+import { precioDocumento } from '../../components/comercial/formatoDocumento';
 import { StatusBadge } from '../../components/data/StatusBadge';
 import { TableActions } from '../../components/data/TableActions';
 import { useResource } from '../../hooks/useResource';
@@ -142,7 +143,7 @@ export function ProveedoresPanel({ producto, requestAction, onDirtyChange, onBus
         <DataTable rows={resource.data ?? []} columns={[
           { key: 'proveedor', label: 'Proveedor', render: row => row.proveedorRazonSocial },
           { key: 'codigo', label: 'Código proveedor', render: row => row.codigoProveedor || '—' },
-          { key: 'precio', label: 'Precio referencial', render: row => row.precioReferencial == null ? '—' : row.moneda + ' ' + row.precioReferencial },
+          { key: 'precio', label: 'Precio referencial', align: 'number', render: row => precioDocumento(row.precioReferencial, row.moneda) },
           { key: 'estado', label: 'Estado', render: row => <StatusBadge active={row.estado} /> },
           { key: 'acciones', label: '', render: row => (
             <TableActions active={row.estado} onEdit={() => setForm(row)} onToggle={() => estado.setTarget(row)} />

@@ -40,5 +40,5 @@ export interface ConfirmDialogProps {
 }
 
 export type AlertType = 'success' | 'error' | 'warning' | 'info';
-export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'outline' | 'ghost';
+export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'outline' | 'outlinePrimary' | 'ghost';
 export type ButtonSize = 'sm' | 'md' | 'lg';

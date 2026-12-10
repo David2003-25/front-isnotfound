@@ -149,9 +149,8 @@ async function choose(page, container, name, option) {
 async function action(page, row, name = 'Editar') {
   const trigger = button(row, 'Acciones');
   await trigger.scrollIntoViewIfNeeded();
-  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await trigger.click();
-  await button(page, name).click();
+  await page.getByRole('menuitem', { name, exact: true }).click();
 }
 
 async function submit(_page, dialog, name = 'Guardar cambios') {

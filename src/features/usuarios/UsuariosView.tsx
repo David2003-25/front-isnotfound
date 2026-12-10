@@ -557,7 +557,7 @@ export function UsuariosView() {
               render: u => (
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="outlinePrimary"
                   size="sm"
                   onClick={() => setDetails(u)}
                 >

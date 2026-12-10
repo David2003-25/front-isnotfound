@@ -1,5 +1,6 @@
 import type { OpcionAlmacen } from '../../types/compras';
 import type { DetalleLogistica, DetalleVentaLogistica, Gre, StockLocal } from '../../types/logistica';
+import { esRucValido } from '../../utils/identificadores.ts';
 
 export const warehouseLabel = (warehouse: OpcionAlmacen) => `${warehouse.codigo} — ${warehouse.sucursalNombre}`;
 export const hasQuantity = (quantities: Record<string, string>) => Object.values(quantities).some(value => value !== '');
@@ -21,6 +22,18 @@ export type TransportMode = keyof typeof transportFields;
 type TransportField = typeof transportFields[TransportMode][number][0];
 export type TransportValues = Partial<Record<TransportField, string>>;
 type TransportPayload = { modalidadTransporte: TransportMode } & Partial<Record<TransportField, string | null>>;
+
+export function validarTransporte(mode: TransportMode, values: TransportValues) {
+  if (mode === 'PUBLICO' && !esRucValido(values.transportistaRuc ?? '')) {
+    throw new Error('El RUC del transportista debe tener exactamente 11 dígitos.');
+  }
+  if (mode === 'PRIVADO' && !/^[0-9]{8,15}$/.test(values.conductorDni ?? '')) {
+    throw new Error('El DNI del conductor debe tener entre 8 y 15 dígitos.');
+  }
+  if (transportFields[mode].some(([key]) => !values[key]?.trim())) {
+    throw new Error('Completa los datos obligatorios del transporte.');
+  }
+}
 
 export function transportPayload(mode: TransportMode, values: TransportValues): TransportPayload {
   const payload: TransportPayload = { modalidadTransporte: mode };

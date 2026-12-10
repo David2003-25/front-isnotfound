@@ -122,7 +122,7 @@ export function SeriesView() {
         { key: 'serie', label: 'Serie', render: row => row.serie },
         { key: 'tipo', label: 'Documento', render: row => labelTipo(row.tipoDocumento) },
         { key: 'sucursal', label: 'Sucursal', render: row => row.sucursalNombre },
-        { key: 'correlativo', label: 'Correlativo', render: row => String(row.ultimoCorrelativo).padStart(6, '0') },
+        { key: 'correlativo', label: 'Correlativo', align: 'number', render: row => String(row.ultimoCorrelativo).padStart(6, '0') },
         { key: 'estado', label: 'Estado', render: row => <StatusBadge active={row.estado}/> },
         { key: 'acciones', label: '', render: row => <TableActions active={row.estado} onToggle={() => estado.setTarget(row)}
           extra={row.estado && branches.some(branch => branch.id === row.sucursalId)

@@ -18,6 +18,9 @@ import { useResource } from '../../hooks/useResource';
 import { useListFilters } from '../../hooks/useListFilters';
 import { useEstadoRegistro } from '../../hooks/useEstadoRegistro';
 import { sucursalService } from '../../services/configuracionService';
+import { HttpError } from '../../services/httpClient';
+import { sucursalesEmpresaUrl } from '../../services/rutasAdministrativas';
+import { camposModificados, validarIdentificador } from '../../utils/identificadores';
 import type { Sucursal, CrearSucursal } from '../../types/configuracion';
 import type { Empresa } from '../../types/empresa';
 function SucursalForm({
@@ -47,6 +50,7 @@ function SucursalForm({
   const [draft, setDraft] = useState<CrearSucursal>(
     initialValues
   );
+  const [codigoDuplicado, setCodigoDuplicado] = useState(false);
 
   const dirty =
     JSON.stringify(draft) !== JSON.stringify(initialValues);
@@ -69,10 +73,7 @@ function SucursalForm({
       nombre: fields.nombre.trim(),
     };
 
-    if (
-      !data.nombre ||
-      (!row && !codigoEstablecimiento.trim())
-    ) {
+    if (!data.nombre) {
       throw new Error('Completa el código y nombre.');
     }
 
@@ -80,17 +81,19 @@ function SucursalForm({
       throw new Error('El ubigeo debe contener 6 dígitos.');
     }
 
-    return row
-      ? sucursalService.actualizar({
-          ...data,
-          id: row.id,
-        })
-      : sucursalService.crear({
-          ...data,
-          empresaId,
-          codigoEstablecimiento:
-            codigoEstablecimiento.trim(),
-        });
+    try {
+      if (row) {
+        const codigo = codigoEstablecimiento !== row.codigoEstablecimiento
+          ? validarIdentificador(codigoEstablecimiento, 12, 'El código de establecimiento') : undefined;
+        await sucursalService.actualizar({ ...camposModificados(initialValues, data), id: row.id, codigoEstablecimiento: codigo });
+      } else {
+        const codigo = validarIdentificador(codigoEstablecimiento.trim(), 12, 'El código de establecimiento');
+        await sucursalService.crear({ ...data, empresaId, codigoEstablecimiento: codigo });
+      }
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 409) setCodigoDuplicado(true);
+      throw error;
+    }
   }
 
   return (
@@ -116,12 +119,13 @@ function SucursalForm({
           label="Código de establecimiento"
           placeholder="Ej. 0001"
           value={draft.codigoEstablecimiento}
-          disabled={!!row}
+          aria-invalid={codigoDuplicado || undefined}
           required
           maxLength={12}
-          onChange={e =>
-            set('codigoEstablecimiento', e.target.value)
-          }
+          onChange={e => {
+            setCodigoDuplicado(false);
+            set('codigoEstablecimiento', e.target.value);
+          }}
         />
 
         <div className="min-w-0 sm:col-span-2">
@@ -238,4 +242,4 @@ function SucursalForm({
     </RecordFormDialog>
   );
 }
-export function SucursalesView(){const r=useResource<Sucursal[]>('/api/sucursal/listarTodo');const empresa=useResource<Empresa>('/api/empresa');const [form,setForm]=useState<{row:Sucursal|null}|null>(null);const [department,D]=useState(''),[province,P]=useState(''),[district,T]=useState('');const {filtered,...filters}=useListFilters((r.data??[]).filter(x=>(!department||x.departamento===department)&&(!province||x.provincia===province)&&(!district||x.distrito===district)),x=>[x.codigoEstablecimiento,x.nombre,x.direccion,x.distrito,x.departamento].join(' '),x=>x.nombre);const estado=useEstadoRegistro<Sucursal>(sucursalService.cambiarEstado,r.reload);return <PageContainer header={<><PageToolbar><Button disabled={!empresa.data} onClick={()=>setForm({row:null})}><Plus size={16}/>Nueva sucursal</Button></PageToolbar><ListFilters {...filters} onReload={()=>{D('');P('');T('');r.reload();empresa.reload()}}><AdvancedFilters count={[department,province,district].filter(Boolean).length}><Select label="Departamento" value={department} onChange={e=>D(e.target.value)} options={optionsFrom((r.data??[]).map(x=>x.departamento),'Todos')}/><Select label="Provincia" value={province} onChange={e=>P(e.target.value)} options={optionsFrom((r.data??[]).map(x=>x.provincia),'Todas')}/><Select label="Distrito" value={district} onChange={e=>T(e.target.value)} options={optionsFrom((r.data??[]).map(x=>x.distrito),'Todos')}/></AdvancedFilters></ListFilters></>}><QueryState {...empresa}/>{r.loading||r.error?<QueryState {...r}/>:<RecordCards primary="nombre" rows={filtered} columns={[{key:'codigo',label:'Código',render:x=>x.codigoEstablecimiento},{key:'nombre',label:'Nombre',render:x=>x.nombre},{key:'ubicacion',label:'Ubicación',render:x=>[x.distrito,x.provincia,x.departamento].filter(Boolean).join(', ')||x.direccion||'—'},{key:'estado',label:'Estado',render:x=><StatusBadge active={x.estado}/>},{key:'acciones',label:'',render:x=><TableActions active={x.estado} onEdit={()=>setForm({row:x})} onToggle={()=>estado.setTarget(x)}/>} ]}/>}{form&&<SucursalForm row={form.row} empresaId={form.row?.empresaId??empresa.data?.id??''} onClose={()=>setForm(null)} onSaved={r.reload}/>}<EstadoConfirmDialog target={estado.target} busy={estado.busy} onClose={()=>estado.setTarget(null)} onConfirm={estado.confirm}/></PageContainer>}
+export function SucursalesView(){const r=useResource<Sucursal[]>(sucursalesEmpresaUrl);const empresa=useResource<Empresa>('/api/empresa');const [form,setForm]=useState<{row:Sucursal|null}|null>(null);const [department,D]=useState(''),[province,P]=useState(''),[district,T]=useState('');const {filtered,...filters}=useListFilters((r.data??[]).filter(x=>(!department||x.departamento===department)&&(!province||x.provincia===province)&&(!district||x.distrito===district)),x=>[x.codigoEstablecimiento,x.nombre,x.direccion,x.distrito,x.departamento].join(' '),x=>x.nombre);const estado=useEstadoRegistro<Sucursal>(sucursalService.cambiarEstado,r.reload);return <PageContainer header={<><PageToolbar><Button disabled={!empresa.data} onClick={()=>setForm({row:null})}><Plus size={16}/>Nueva sucursal</Button></PageToolbar><ListFilters {...filters} onReload={()=>{D('');P('');T('');r.reload();empresa.reload()}}><AdvancedFilters count={[department,province,district].filter(Boolean).length}><Select label="Departamento" value={department} onChange={e=>D(e.target.value)} options={optionsFrom((r.data??[]).map(x=>x.departamento),'Todos')}/><Select label="Provincia" value={province} onChange={e=>P(e.target.value)} options={optionsFrom((r.data??[]).map(x=>x.provincia),'Todas')}/><Select label="Distrito" value={district} onChange={e=>T(e.target.value)} options={optionsFrom((r.data??[]).map(x=>x.distrito),'Todos')}/></AdvancedFilters></ListFilters></>}><QueryState {...empresa}/>{r.loading||r.error?<QueryState {...r}/>:<RecordCards primary="nombre" rows={filtered} columns={[{key:'codigo',label:'Código',render:x=>x.codigoEstablecimiento},{key:'nombre',label:'Nombre',render:x=>x.nombre},{key:'ubicacion',label:'Ubicación',render:x=>[x.distrito,x.provincia,x.departamento].filter(Boolean).join(', ')||x.direccion||'—'},{key:'estado',label:'Estado',render:x=><StatusBadge active={x.estado}/>},{key:'acciones',label:'',render:x=><TableActions active={x.estado} onEdit={()=>setForm({row:x})} onToggle={()=>estado.setTarget(x)}/>} ]}/>}{form&&<SucursalForm row={form.row} empresaId={form.row?.empresaId??empresa.data?.id??''} onClose={()=>setForm(null)} onSaved={r.reload}/>}<EstadoConfirmDialog target={estado.target} busy={estado.busy} onClose={()=>estado.setTarget(null)} onConfirm={estado.confirm}/></PageContainer>}

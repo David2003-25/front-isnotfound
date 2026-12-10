@@ -8,6 +8,7 @@ import { QueryState } from '../../components/ui/QueryState';
 import { Alert } from '../../components/ui/Alert';
 import { esAfectacionIgv, opcionesAfectacionIgv } from '../../components/comercial/afectacionIgv';
 import { useResource } from '../../hooks/useResource';
+import { HttpError } from '../../services/httpClient';
 import { useToast } from '../../hooks/useToast';
 import { catalogoService } from '../../services/catalogoService';
 import { resolveAssetUrl } from '../../services/httpClient';
@@ -75,13 +76,14 @@ function ProductPhoto({ row, file, onChange }: {
 export function ProductForm({ row, onClose, onSaved }: {
   row: Producto | null;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (producto: Producto) => void;
 }) {
   const cat = useResource<MaestroCatalogo[]>('/api/categoria/listarTodo');
   const units = useResource<MaestroCatalogo[]>('/api/unidad-medida/listarTodo');
   const toast = useToast();
   const [draft, setDraft] = useState(() => initialProductValues(row));
   const [file, setFile] = useState<File | null>(null);
+  const [codigoDuplicado, setCodigoDuplicado] = useState(false);
   const dirty = file !== null || JSON.stringify(draft) !== JSON.stringify(initialProductValues(row));
   const set = (key: keyof typeof draft, value: string) => setDraft(d => ({ ...d, [key]: value }));
   const options = (items: MaestroCatalogo[], current: number | undefined) => [
@@ -91,7 +93,10 @@ export function ProductForm({ row, onClose, onSaved }: {
 
   async function save() {
     if (cat.loading || units.loading || cat.error || units.error) throw new Error('No se han cargado los maestros.');
-    const saved = await catalogoService.guardarProducto(productPayload(draft, row));
+    const saved = await catalogoService.guardarProducto(productPayload(draft, row)).catch(error => {
+      if (error instanceof HttpError && error.status === 409) setCodigoDuplicado(true);
+      throw error;
+    });
     let current = saved;
     if (file) {
       try { current = await catalogoService.foto(saved.id, file); }
@@ -100,6 +105,7 @@ export function ProductForm({ row, onClose, onSaved }: {
     if (!esAfectacionIgv(saved.tipoAfectacionIgv) || !esAfectacionIgv(current.tipoAfectacionIgv)) {
       toast.error('La respuesta del producto guardado tiene una afectación inválida. Actualiza el catálogo y revisa el producto.');
     }
+    return current;
   }
 
   return (
@@ -114,7 +120,11 @@ export function ProductForm({ row, onClose, onSaved }: {
         <ProductPhoto row={row} file={file} onChange={setFile}/>
         <div className="min-w-0 space-y-3">
           <ModalFormSection title="Información general" columns={3} compact>
-            <UnderlineInput label="Código" required maxLength={8} disabled={!!row} value={draft.codigoProducto} placeholder="Ej. CR001" onChange={e => set('codigoProducto', e.target.value)}/>
+            <UnderlineInput label="Código" required maxLength={8} value={draft.codigoProducto} placeholder="Ej. CR001"
+              aria-invalid={codigoDuplicado || undefined} onChange={e => {
+                setCodigoDuplicado(false);
+                set('codigoProducto', e.target.value);
+              }}/>
             <div className="min-w-0 sm:col-span-2">
               <UnderlineInput label="Nombre del producto" required maxLength={100} value={draft.nombre} placeholder="Ingresar nombre" onChange={e => set('nombre', e.target.value)}/>
             </div>

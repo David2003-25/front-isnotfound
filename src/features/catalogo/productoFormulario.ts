@@ -1,4 +1,5 @@
 import { esAfectacionIgv } from '../../components/comercial/afectacionIgv.ts';
+import { codigoComercial } from '../../utils/identificadores.ts';
 import type { ActualizarProductoRequest, CrearProductoRequest, Producto } from '../../types/catalogo';
 
 export function initialProductValues(row: Producto | null) {
@@ -17,8 +18,7 @@ export function initialProductValues(row: Producto | null) {
 export function productPayload(draft: ReturnType<typeof initialProductValues>, row: Producto | null):
   CrearProductoRequest | ActualizarProductoRequest {
   const nombre = draft.nombre.trim();
-  const codigoProducto = draft.codigoProducto.trim();
-  if (!nombre || !codigoProducto || !draft.categoriaId || !draft.unidadMedidaId) {
+  if (!nombre || !draft.codigoProducto.trim() || !draft.categoriaId || !draft.unidadMedidaId) {
     throw new Error('Completa los campos obligatorios.');
   }
   if (!esAfectacionIgv(draft.tipoAfectacionIgv)) {
@@ -32,7 +32,17 @@ export function productPayload(draft: ReturnType<typeof initialProductValues>, r
     stockMinimo: draft.stockMinimo || '0',
     tipoAfectacionIgv: draft.tipoAfectacionIgv,
   };
-  return row
-    ? { ...fields, id: row.id }
-    : { ...fields, codigoProducto, unidadMedidaId: Number(draft.unidadMedidaId) };
+  if (!row) return { ...fields, codigoProducto: codigoComercial(draft.codigoProducto), unidadMedidaId: Number(draft.unidadMedidaId) };
+
+  const initial = initialProductValues(row);
+  return {
+    id: row.id,
+    ...(draft.codigoProducto !== initial.codigoProducto ? { codigoProducto: codigoComercial(draft.codigoProducto) } : {}),
+    ...(nombre !== initial.nombre ? { nombre } : {}),
+    ...(draft.categoriaId !== initial.categoriaId ? { categoriaId: fields.categoriaId } : {}),
+    ...(draft.pesoUnitario !== initial.pesoUnitario ? { pesoUnitario: fields.pesoUnitario } : {}),
+    ...(draft.precioUnitarioVenta !== initial.precioUnitarioVenta ? { precioUnitarioVenta: fields.precioUnitarioVenta } : {}),
+    ...(draft.stockMinimo !== initial.stockMinimo ? { stockMinimo: fields.stockMinimo } : {}),
+    ...(draft.tipoAfectacionIgv !== initial.tipoAfectacionIgv ? { tipoAfectacionIgv: fields.tipoAfectacionIgv } : {}),
+  };
 }

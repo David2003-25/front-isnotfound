@@ -12,12 +12,13 @@ import { useResource } from '../../hooks/useResource';
 import type { Producto, StockAlmacen } from '../../types/catalogo';
 import { PresentacionesPanel } from './PresentacionesPanel';
 import { ProveedoresPanel } from './ProveedoresPanel';
+import { ProductForm } from './ProductForm';
 
 const tabs = [
   'Información general',
   'Presentaciones',
   'Proveedores',
-  'Stock',
+  'Existencias',
 ] as const;
 
 type Tab = typeof tabs[number];
@@ -179,15 +180,19 @@ function Existencias({
 export function ProductoDetalleModal({
   productoId,
   onClose,
+  onSaved,
 }: {
   productoId: string;
   onClose: () => void;
+  onSaved: () => void;
 }) {
   const resource = useResource<Producto>(
     `/api/producto/buscar/${encodeURIComponent(productoId)}`
   );
 
   const [tab, setTab] = useState<Tab>(tabs[0]);
+  const [editing, setEditing] = useState(false);
+  const [savedProduct, setSavedProduct] = useState<Producto | null>(null);
 
   const [pendingAction, setPendingAction] =
     useState<(() => void) | null>(null);
@@ -205,7 +210,7 @@ export function ProductoDetalleModal({
 
   const producto =
     !resource.loading && !resource.error
-      ? resource.data
+      ? savedProduct ?? resource.data
       : null;
 
   const price =
@@ -284,7 +289,7 @@ export function ProductoDetalleModal({
     onBusyChange: setSaving,
   };
 
-  return (
+  return (<>
     <div
       className="
         contents
@@ -411,9 +416,9 @@ export function ProductoDetalleModal({
           {/* Contenido de las pestañas */}
           <div hidden={!!pendingAction}>
 
-            <QueryState {...resource} error={resource.error || (
+            <QueryState {...resource} reload={() => { setSavedProduct(null); resource.reload(); }} error={resource.error || (
               producto && !esAfectacionIgv(producto.tipoAfectacionIgv)
-                ? 'La afectación tributaria del producto es inválida. Vuelve a cargar el detalle o corrígela desde el listado.'
+                ? 'La afectación tributaria del producto es inválida. Vuelve a cargar el detalle o edita el producto.'
                 : ''
             )} />
 
@@ -438,7 +443,7 @@ export function ProductoDetalleModal({
               />
             )}
 
-            {producto && tab === 'Stock' && (
+            {producto && tab === 'Existencias' && (
               <Existencias producto={producto} />
             )}
 
@@ -446,7 +451,9 @@ export function ProductoDetalleModal({
         </div>
 
         {/* Pie fijo del modal */}
-        <div className="flex shrink-0 justify-end border-t border-slate-200 px-4 py-3 sm:px-6 sm:py-4">
+        <div className="flex shrink-0 justify-end gap-2 border-t border-slate-200 px-4 py-3 sm:px-6 sm:py-4">
+          {producto && <Button type="button" size="sm" disabled={busy || !!pendingAction}
+            onClick={() => requestAction(() => setEditing(true))}>Editar producto</Button>}
           <Button
             type="button"
             variant="outline"
@@ -459,5 +466,9 @@ export function ProductoDetalleModal({
 
       </Dialog>
     </div>
-  );
+    {editing && producto && <ProductForm row={producto} onClose={() => setEditing(false)} onSaved={saved => {
+      setSavedProduct(saved);
+      onSaved();
+    }}/>}
+  </>);
 }

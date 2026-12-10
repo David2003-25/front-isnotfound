@@ -19,6 +19,7 @@ export interface CrearProductoRequest extends CamposProductoRequest {
 
 export interface ActualizarProductoRequest extends Partial<CamposProductoRequest> {
   id: string;
+  codigoProducto?: string;
 }
 export interface Presentacion {id:string;productoId:string;nombre:string;cantidadPresentacion:number;estado:boolean}
 export interface AsociacionProveedor {id:string;productoId:string;proveedorId:string;proveedorRazonSocial:string;codigoProveedor:string|null;precioReferencial:number|null;moneda:string;estado:boolean}

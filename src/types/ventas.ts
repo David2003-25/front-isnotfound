@@ -2,6 +2,8 @@ import type { TipoAfeccion } from './catalogo';
 import type { ImportesLineaRequest, Moneda } from './comercial';
 
 export interface Cliente {id:string;ruc:string;razonSocial:string;correoElectronico:string|null;telefono:string|null;direccion:string|null;ubigeo:string|null;departamento:string|null;provincia:string|null;distrito:string|null;estado:boolean}
+export type CrearClienteRequest = Omit<Cliente, 'id' | 'estado'>;
+export type ActualizarClienteRequest = Partial<CrearClienteRequest> & { id: string };
 
 interface DetalleProforma {
   id: string;

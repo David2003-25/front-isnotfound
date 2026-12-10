@@ -16,6 +16,8 @@ import { TableActions } from '../../components/data/TableActions';
 import { RecordFormDialog } from '../../components/forms/RecordFormDialog';
 import { useResource } from '../../hooks/useResource';
 import { rolService } from '../../services/seguridadService';
+import { useAuth } from '../../context/AuthContext';
+import { abarcaCatalogo, puedeDelegar } from '../../utils/delegacion';
 import type { Rol, Modulo } from '../../types/seguridad';
 function RolForm({
     row,
@@ -64,6 +66,9 @@ function RolForm({
             throw new Error(
                 'Ingresa un nombre y selecciona al menos un módulo.'
             );
+        }
+        if (ids.some(id => !modulos.some(modulo => modulo.id === id))) {
+            throw new Error('Los módulos seleccionados superan las autoridades que puedes delegar.');
         }
 
         const data = {
@@ -214,7 +219,8 @@ function RolDetail({
 
           <p className="text-sm text-slate-500">
             {modulos
-              ? `Acceso a ${totalAutorizados} de ${modulos.length} módulos`
+              ? abarcaCatalogo(rol.modulos, modulos) ? 'Acceso a todo el catálogo de módulos'
+                : `Acceso a ${totalAutorizados} de ${modulos.length} módulos`
               : `${rol.modulos.length} módulos autorizados`}
           </p>
         </div>
@@ -312,7 +318,7 @@ function RolDetail({
     </Dialog>
   );
 }
-export function RolesView() { const r = useResource<Rol[]>('/api/rol/listarTodo'); const modulos = useResource<Modulo[]>('/api/rol/modulos'); const [search, setSearch] = useState(''); const [order, setOrder] = useState('asc'); const [module, setModule] = useState(''); const [form, setForm] = useState<{ row: Rol | null } | null>(null); const [details, setDetails] = useState<Rol | null>(null); const rows = (r.data ?? []).filter(x => (!module || x.modulos.some(m => m.codigo === module)) && [x.nombre, ...x.modulos.map(m => m.codigo)].join(' ').toLowerCase().includes(search.toLowerCase())).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es') * (order === 'asc' ? 1 : -1)); return <PageContainer header={<><PageToolbar><Button disabled={!modulos.data} onClick={() => setForm({ row: null })}><Plus size={16} />Nuevo rol</Button></PageToolbar><FilterBar><SearchInput value={search} onChange={setSearch} /><Select aria-label="Ordenar por" value={order} onChange={e => setOrder(e.target.value)} options={[{ value: 'asc', label: 'Ordenar: A–Z' }, { value: 'desc', label: 'Ordenar: Z–A' }]} /><AdvancedFilters count={module ? 1 : 0}><Select label="Módulo autorizado" value={module} onChange={e => setModule(e.target.value)} options={[{ value: '', label: 'Todos' }, ...(modulos.data ?? []).map(m => ({ value: m.codigo, label: m.nombre }))]} /></AdvancedFilters><IconButton label="Actualizar listado" onClick={() => { setSearch(''); setOrder('asc'); setModule(''); r.reload(); modulos.reload() }}><RefreshCw size={16} /></IconButton></FilterBar></>}><QueryState {...modulos} />{r.loading || r.error ? <QueryState {...r} /> : <RecordCards rows={rows} columns={[{ key: 'nombre', label: 'Nombre del rol', render: x => <span className="font-medium">{x.nombre}</span> }, { key: 'modulos', label: 'Módulos autorizados', render: x => x.modulos.length }, { key: 'acciones', label: '', render: x => <TableActions onEdit={modulos.data ? () => setForm({ row: x }) : undefined} extra={[{ label: 'Ver permisos', onClick: () => setDetails(x) }]} /> }]} />}{form && modulos.data && <RolForm row={form.row} modulos={modulos.data} onClose={() => setForm(null)} onSaved={r.reload} />} {details && (
+export function RolesView() { const { usuario, refreshPermissions } = useAuth(); const r = useResource<Rol[]>('/api/rol/listarTodo'); const modulos = useResource<Modulo[]>('/api/rol/modulos'); const delegables = (modulos.data ?? []).filter(modulo => puedeDelegar(usuario?.modulos ?? [], [modulo])); const [search, setSearch] = useState(''); const [order, setOrder] = useState('asc'); const [module, setModule] = useState(''); const [form, setForm] = useState<{ row: Rol | null } | null>(null); const [details, setDetails] = useState<Rol | null>(null); const rows = (r.data ?? []).filter(x => (!module || x.modulos.some(m => m.codigo === module)) && [x.nombre, ...x.modulos.map(m => m.codigo)].join(' ').toLowerCase().includes(search.toLowerCase())).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es') * (order === 'asc' ? 1 : -1)); return <PageContainer header={<><PageToolbar><Button disabled={!delegables.length} onClick={() => setForm({ row: null })}><Plus size={16} />Nuevo rol</Button></PageToolbar><FilterBar><SearchInput value={search} onChange={setSearch} /><Select aria-label="Ordenar por" value={order} onChange={e => setOrder(e.target.value)} options={[{ value: 'asc', label: 'Ordenar: A–Z' }, { value: 'desc', label: 'Ordenar: Z–A' }]} /><AdvancedFilters count={module ? 1 : 0}><Select label="Módulo autorizado" value={module} onChange={e => setModule(e.target.value)} options={[{ value: '', label: 'Todos' }, ...(modulos.data ?? []).map(m => ({ value: m.codigo, label: m.nombre }))]} /></AdvancedFilters><IconButton label="Actualizar listado" onClick={() => { setSearch(''); setOrder('asc'); setModule(''); r.reload(); modulos.reload() }}><RefreshCw size={16} /></IconButton></FilterBar></>}><QueryState {...modulos} />{r.loading || r.error ? <QueryState {...r} /> : <RecordCards rows={rows} columns={[{ key: 'nombre', label: 'Nombre del rol', render: x => <span className="font-medium">{x.nombre}</span> }, { key: 'modulos', label: 'Módulos autorizados', render: x => x.modulos.length }, { key: 'acciones', label: '', render: x => <TableActions onEdit={modulos.data && puedeDelegar(usuario?.modulos ?? [], x.modulos) ? () => setForm({ row: x }) : undefined} extra={[{ label: 'Ver permisos', onClick: () => setDetails(x) }]} /> }]} />}{form && modulos.data && <RolForm row={form.row} modulos={delegables} onClose={() => setForm(null)} onSaved={() => { r.reload(); refreshPermissions(true); }} />} {details && (
   <RolDetail
     rol={details}
     modulos={modulos.data}

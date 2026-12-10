@@ -108,8 +108,7 @@ input[type="number"]::-webkit-outer-spin-button {
 /* Estilos exclusivos de controles de filtrado. */
 .erp-filter-bar { font-family: Inter, "Segoe UI", sans-serif; }
 .erp-filter-bar > .filter-search { flex: 1 1 180px; min-width: 150px; width: auto; }
-.erp-filter-bar > .erp-filter-select { flex: 0 1 auto; min-width: 124px; max-width: 240px; }
-.erp-filter-bar > .erp-filter-select select { width: auto; max-width: 240px; min-width: 124px; }
+.erp-filter-bar > .erp-filter-select { flex: 0 1 170px; min-width: min(124px,100%); }
 .erp-filter-control, .erp-filter-bar > .filter-search input { height: 34px; box-sizing: border-box; background: #F4F6FC; border: 1px solid transparent; border-radius: 10px; font-size: 13px; font-family: inherit; color: #334155; }
 .erp-filter-bar > .filter-search input { padding-top: 0; padding-bottom: 0; }
 .erp-filter-control:focus-visible, .erp-filter-bar > .filter-search input:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
@@ -122,6 +121,5 @@ input[type="number"]::-webkit-outer-spin-button {
 .erp-step-actions { flex-shrink:0; border-top:1px solid #e2e8f0; background:#fafafa; }
 
 .erp-filter-bar > .erp-filter-select { max-width:min(240px,100%); }
-.erp-filter-bar > .erp-filter-select select { max-width:100%; }
 .erp-filter-bar > details > summary::-webkit-details-marker { display:none; }
 .erp-step-content > .rounded-xl { padding: 14px; }

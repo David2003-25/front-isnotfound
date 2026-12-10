@@ -1,6 +1,7 @@
 import { AdvancedFilters, optionsFrom } from '../../components/layout/AdvancedFilters';
 import { Select } from '../../components/ui/Select';
 import { UnderlineInput } from '../../components/forms/UnderlineInput';
+import { UnderlineSelect } from '../../components/forms/UnderlineSelect';
 import { ModalFormSection } from '../../components/forms/ModalFormSection';
 import { useState } from 'react';
 import { Plus, Mail, Phone, MapPin, UserRound, } from 'lucide-react';
@@ -20,6 +21,7 @@ import { useResource } from '../../hooks/useResource';
 import { useEstadoRegistro } from '../../hooks/useEstadoRegistro';
 import { comprasService } from '../../services/comprasService';
 import type { Proveedor } from '../../types/compras';
+import { esTipoDocumentoProveedor, tiposDocumentoProveedor } from './documentoProveedor';
 const fields = [['tipoDocumento', 'Tipo de documento', 20], ['numeroDocumento', 'Número de documento', 20], ['razonSocial', 'Razón social', 255], ['nombreComercial', 'Nombre comercial', 255], ['correoElectronico', 'Correo electrónico', 255], ['telefono', 'Teléfono', 20], ['pais', 'País', 50], ['direccion', 'Dirección', 255], ['contacto', 'Contacto', 100]] as const;
 function ProveedorForm({
     record,
@@ -33,7 +35,7 @@ function ProveedorForm({
     const initialValues = Object.fromEntries(
         fields.map(([key]) => [
             key,
-            record?.[key] ?? (key === 'tipoDocumento' ? 'RUC' : ''),
+            record ? (record[key] ?? '') : (key === 'tipoDocumento' ? tiposDocumentoProveedor[0].value : ''),
         ])
     );
 
@@ -57,10 +59,6 @@ function ProveedorForm({
             'razonSocial',
         ].includes(key);
 
-        const disabled =
-            !!record &&
-            ['tipoDocumento', 'numeroDocumento'].includes(key);
-
         return (
             <div className={`min-w-0 ${className}`}>
                 <UnderlineInput
@@ -69,7 +67,8 @@ function ProveedorForm({
                     placeholder={placeholder}
                     maxLength={maxLength}
                     required={required}
-                    disabled={disabled}
+                    disabled={!!record && key === 'numeroDocumento'}
+                    readOnly={!!record && key === 'tipoDocumento'}
                     type={
                         key === 'correoElectronico'
                             ? 'email'
@@ -101,13 +100,16 @@ function ProveedorForm({
         );
 
         if (
-            !values.tipoDocumento.trim() ||
-            !values.numeroDocumento.trim() ||
-            !values.razonSocial.trim()
+            !values.razonSocial.trim() ||
+            (!record && (!values.tipoDocumento.trim() || !values.numeroDocumento.trim()))
         ) {
             throw new Error(
                 'Completa los campos obligatorios del proveedor.'
             );
+        }
+
+        if (!record && !esTipoDocumentoProveedor(data.tipoDocumento)) {
+            throw new Error('Selecciona un tipo de documento válido.');
         }
 
         return comprasService.guardarProveedor(data, record?.id);
@@ -130,7 +132,16 @@ function ProveedorForm({
                 compact
             >
                 {/* Primera fila */}
-                {renderField('tipoDocumento', 'Ej. RUC')}
+                {record ? renderField('tipoDocumento', '') : (
+                    <UnderlineSelect
+                        id="proveedor-tipoDocumento"
+                        label="Tipo de documento"
+                        required
+                        value={values.tipoDocumento}
+                        options={tiposDocumentoProveedor}
+                        onChange={e => setValues(previous => ({ ...previous, tipoDocumento: e.target.value }))}
+                    />
+                )}
                 {renderField('numeroDocumento', 'Ingresar documento')}
                 {renderField('pais', 'Ej. Perú, China')}
 

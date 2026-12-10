@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import { Check, ClipboardList, Copy, Eye, RefreshCw } from 'lucide-react';
+import { Check, ClipboardList, Copy, RefreshCw } from 'lucide-react';
+import { fechaHoraDocumento, partesFechaDocumento } from '../../components/comercial/formatoDocumento';
+import { etiquetaCodigo } from '../../components/data/estados';
+import { TableActions } from '../../components/data/TableActions';
 import { FilterBar } from '../../components/layout/FilterBar';
 import { AdvancedFilters, optionsFrom } from '../../components/layout/AdvancedFilters';
 import { PageContainer } from '../../components/layout/PageContainer';
@@ -16,12 +19,9 @@ import { useResource } from '../../hooks/useResource';
 import type { AuditoriaEvento, Page, Usuario, Modulo } from '../../types/seguridad';
 
 const initial = { usuarioId: '', modulo: '', accion: '', entidad: '', entidadId: '', desde: '', hasta: '' };
-const dateLabel = (value: string) => value.replace('T', ' ').split('.')[0];
-
 function fechaEvento(value: string) {
-  // El DTO usa LocalDateTime con la hora de Perú.
-  const local = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}:\d{2}(?::\d{2})?)(?:\.\d+)?$/.exec(value);
-  return local ? `${local[3]}/${local[2]}/${local[1]} · ${local[4]}` : value;
+  const parts = partesFechaDocumento(value);
+  return parts ? [parts.date, parts.time].filter(Boolean).join(' · ') : '—';
 }
 
 function AuditoriaDetalle({ event, onClose }: { event: AuditoriaEvento; onClose: () => void }) {
@@ -44,8 +44,8 @@ function AuditoriaDetalle({ event, onClose }: { event: AuditoriaEvento; onClose:
         <ClipboardList size={18} aria-hidden="true"/>
       </span>
       <div className="min-w-0">
-        <p className="text-xs font-medium text-slate-500">{event.modulo}</p>
-        <h3 className="wrap-break-word text-base font-semibold text-slate-900">{event.accion} · {event.entidad}</h3>
+        <p title={event.modulo} className="text-xs font-medium text-slate-500">{etiquetaCodigo(event.modulo)}</p>
+        <h3 title={event.accion} className="wrap-break-word text-base font-semibold text-slate-900">{etiquetaCodigo(event.accion)} · {event.entidad}</h3>
       </div>
     </div>
     <div className="grid gap-4 border-y border-slate-200 py-4 sm:grid-cols-2">
@@ -88,7 +88,8 @@ function FiltrosAdicionales({ draft, setDraft }: {
           const accion = event.target.value;
           setDraft(current => ({ ...current, accion }));
         }}
-        options={optionsFrom(events.map(event => event.accion), 'Todas las acciones')}
+        options={optionsFrom(events.map(event => event.accion), 'Todas las acciones')
+          .map(option => option.value ? { ...option, label: etiquetaCodigo(option.value) } : option)}
       />
       <Select label="Entidad" value={draft.entidad}
         onChange={event => {
@@ -152,7 +153,7 @@ export function AuditoriaView() {
             options={[{ value: '', label: 'Todos los usuarios' }, ...(users.data ?? []).map(user => ({ value: user.id, label: `${user.nombre} ${user.apellido}` }))]}
           />
           <Select aria-label="Módulo" value={draft.modulo} onChange={event => set('modulo', event.target.value)}
-            options={[{ value: '', label: 'Todos los módulos' }, ...(modules.data ?? []).map(module => ({ value: module.codigo, label: module.codigo }))]}
+            options={[{ value: '', label: 'Todos los módulos' }, ...(modules.data ?? []).map(module => ({ value: module.codigo, label: module.nombre }))]}
           />
           <DateRangeFilter desde={draft.desde} hasta={draft.hasta} onDesde={value => set('desde', value)} onHasta={value => set('hasta', value)} />
           <FiltrosAdicionales draft={draft} setDraft={setDraft} />
@@ -172,12 +173,12 @@ export function AuditoriaView() {
       {!records.loading && !records.error && records.data && (
         <>
           <RecordCards primary="accion" variant="audit" rows={records.data.content} columns={[
-            { key: 'fecha', label: 'Fecha y hora', render: row => dateLabel(row.fecha) },
+            { key: 'fecha', label: 'Fecha y hora', render: row => fechaHoraDocumento(row.fecha) },
             { key: 'usuario', label: 'Usuario', render: row => row.usuarioNombre },
-            { key: 'modulo', label: 'Módulo', render: row => row.modulo },
-            { key: 'accion', label: 'Acción', render: row => row.accion },
+            { key: 'modulo', label: 'Módulo', render: row => etiquetaCodigo(row.modulo) },
+            { key: 'accion', label: 'Acción', render: row => etiquetaCodigo(row.accion) },
             { key: 'entidad', label: 'Entidad', render: row => row.entidad },
-            { key: 'detalle', label: '', render: row => <IconButton label="Ver detalle" onClick={() => setDetail(row)}><Eye size={16} /></IconButton> },
+            { key: 'detalle', label: '', render: row => <TableActions extra={[{ label: 'Ver detalle', onClick: () => setDetail(row) }]}/> },
           ]} />
           <Pagination page={records.data.number} totalPages={records.data.totalPages} totalElements={records.data.totalElements} onChange={setPage} />
         </>

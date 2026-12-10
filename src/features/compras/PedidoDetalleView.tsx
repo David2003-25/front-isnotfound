@@ -1,37 +1,45 @@
 
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { fechaDocumento, importeDocumento, nombreMoneda, precioDocumento } from '../../components/comercial/formatoDocumento';
 import { PageContainer } from '../../components/layout/PageContainer';
 import { Button } from '../../components/ui/Button';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { DataTable } from '../../components/data/DataTable';
 import { DetailField } from '../../components/data/DetailField';
+import { useToast } from '../../hooks/useToast';
+import { comprasService } from '../../services/comprasService';
 import type { PedidoResponse } from '../../types/compras';
-
-function formatMoney(value: number, moneda: string) {
-  return `${moneda === 'PEN' ? 'S/' : 'US$'} ${Number(value).toFixed(2)}`;
-}
-
-function formatDate(value: string | null) {
-  if (!value) return 'No especificada';
-
-  return value
-    .slice(0, 10)
-    .split('-')
-    .reverse()
-    .join('/');
-}
 
 export function PedidoDetalleView({
   pedido,
+  onReload,
 }: {
   pedido: PedidoResponse;
+  onReload: () => void;
 }) {
   const nav = useNavigate();
-
-  const money = (value: number) =>
-    formatMoney(value, pedido.moneda);
+  const toast = useToast();
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const money = (value: number) => importeDocumento(value, pedido.moneda);
+  async function cancel() {
+    if (busy || pedido.estado !== 'REGISTRADO') return;
+    setBusy(true);
+    try {
+      await comprasService.cancelarPedido(pedido.id);
+      toast.success('Pedido cancelado.');
+      setCancelOpen(false);
+      onReload();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'No se pudo cancelar.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
-    <PageContainer header={null}>
+    <PageContainer header={null} scrollable={false}>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
 
         {/* Columna principal */}
@@ -60,21 +68,17 @@ export function PedidoDetalleView({
 
               <DetailField
                 label="Fecha de registro"
-                value={formatDate(pedido.fechaRegistro)}
+                value={fechaDocumento(pedido.fechaRegistro)}
               />
 
               <DetailField
                 label="Fecha estimada de llegada"
-                value={formatDate(pedido.fechaEstimada)}
+                value={fechaDocumento(pedido.fechaEstimada)}
               />
 
               <DetailField
                 label="Moneda"
-                value={
-                  pedido.moneda === 'PEN'
-                    ? 'Soles (PEN)'
-                    : 'Dólares (USD)'
-                }
+                value={nombreMoneda(pedido.moneda)}
               />
 
             </div>
@@ -117,6 +121,7 @@ export function PedidoDetalleView({
                 {
                   key: 'cantidad',
                   label: 'Cantidad',
+                  align: 'number',
                   render: item => (
                     <span className="whitespace-nowrap">
                       {item.cantidad} {item.unidadBase}
@@ -126,15 +131,17 @@ export function PedidoDetalleView({
                 {
                   key: 'precio',
                   label: 'Precio unit.',
+                  align: 'number',
                   render: item => (
                     <span className="whitespace-nowrap">
-                      {money(item.precioUnitario)}
+                      {precioDocumento(item.precioUnitario, pedido.moneda)}
                     </span>
                   ),
                 },
                 {
                   key: 'descuento',
                   label: 'Descuento',
+                  align: 'number',
                   render: item => (
                     <span className="whitespace-nowrap">
                       {money(item.descuento)}
@@ -144,6 +151,7 @@ export function PedidoDetalleView({
                 {
                   key: 'total',
                   label: 'Total',
+                  align: 'number',
                   render: item => (
                     <span className="whitespace-nowrap font-medium">
                       {money(item.total)}
@@ -196,7 +204,7 @@ export function PedidoDetalleView({
           </div>
 
           {pedido.estado === 'REGISTRADO' && (
-            <div className="border-t border-slate-200 pt-3">
+            <div className="space-y-2 border-t border-slate-200 pt-3">
               <Button
                 className="w-full"
                 onClick={() =>
@@ -207,11 +215,15 @@ export function PedidoDetalleView({
               >
                 Registrar compra
               </Button>
+              <Button type="button" variant="outline" className="w-full" onClick={() => setCancelOpen(true)}>Cancelar pedido</Button>
             </div>
           )}
 
         </aside>
       </div>
+      <ConfirmDialog isOpen={cancelOpen && pedido.estado === 'REGISTRADO'} title="Cancelar pedido"
+        message="El pedido quedará cancelado y no podrá generar una compra." variant="danger" isLoading={busy}
+        onClose={() => { if (!busy) setCancelOpen(false); }} onConfirm={cancel}/>
     </PageContainer>
   );
 }

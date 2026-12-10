@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { PageContainer } from '../../components/layout/PageContainer';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Plus, Search, Trash2, X } from 'lucide-react';
+import { Plus, Search, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useFormNavigationGuard } from '../../hooks/useFormNavigationGuard';
 import { useResource } from '../../hooks/useResource';
@@ -17,14 +17,14 @@ import { Input } from '../../components/ui/Input';
 import { QueryState } from '../../components/ui/QueryState';
 import { ImagePlaceholder } from '../../components/ui/ImagePlaceholder';
 import { DocumentSelect } from '../../components/comercial/DocumentField';
-import { calculateNetLine, calculateNetTotals, money } from '../../components/comercial/calculoImportes';
-import { opcionesMoneda } from '../../components/comercial/formatoDocumento';
+import { DocumentItemsTable } from '../../components/comercial/DocumentItemsTable';
+import { calculateNetLine, calculateNetTotals } from '../../components/comercial/calculoImportes';
+import { fechaDocumento, importeDocumento, opcionesMoneda } from '../../components/comercial/formatoDocumento';
 import { DatePicker } from '../../components/forms/DatePicker';
 import { useDiaLima } from '../../hooks/useDiaLima';
-import { fechaEnRango, fechaVisible, hoyLima } from '../../utils/fechas';
+import { fechaEnRango, hoyLima } from '../../utils/fechas';
 
 const scrollbar = '[scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-thumb:hover]:bg-slate-400';
-const field = 'w-full rounded-none border-0 border-b border-slate-300 bg-transparent px-0 py-2.5 text-[13px] text-slate-900 outline-none focus:border-[#004AC6] disabled:opacity-60';
 
 export function PedidoNuevoView() {
   const nav = useNavigate();
@@ -62,12 +62,11 @@ export function PedidoNuevoView() {
   const { blocked, keepEditing, discardAndLeave, allowNavigation } = useFormNavigationGuard(dirty, saving);
   const selected = new Set(items.map(i => i.productoProveedorId));
   const candidates = available.filter(a => `${a.productoCodigo} ${a.productoNombre}`.toLowerCase().includes(query.trim().toLowerCase()));
-  const currency = moneda === 'PEN' ? 'S/' : 'US$';
-  const amount = (value: bigint) => `${currency} ${money(value)}`;
+  const amount = (value: bigint) => importeDocumento(value, moneda);
   const supplierName = suppliers.data?.find(p => p.id === provider)?.razonSocial;
   const photo = (id: string) => products.data?.find(p => p.id === id)?.fotoUrl;
   const canPick = !products.loading && !associations.loading && !products.error && !associations.error;
-  const dateLabel = fechaVisible(fecha) || 'No especificada';
+  const dateLabel = fechaDocumento(fecha, 'No especificada');
 
   useEffect(() => {
     const el = picker.current;
@@ -165,7 +164,15 @@ export function PedidoNuevoView() {
           <section className="min-w-0 space-y-3 rounded-xl border border-slate-200 bg-white p-4">
             <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">Productos</h2><Button ref={pickerButton} size="sm" type="button" disabled={!readyGeneral || !canPick} onClick={openPicker}><Plus size={15}/>Agregar productos</Button></div>
             <QueryState {...products}/>{provider && <QueryState {...associations}/>}
-            {!items.length ? <p className="py-8 text-center text-sm text-slate-500">{provider ? 'Aún no has agregado productos.' : 'Selecciona un proveedor para agregar productos.'}</p> : <div className={`overflow-x-auto ${scrollbar}`}><table className="w-full min-w-[520px] text-left text-xs"><thead className="border-b border-slate-200 text-slate-500"><tr>{['Producto','Cantidad','Precio unit.','Descuento','Total',''].map((h,i)=><th key={i} scope="col" className="px-2 py-2 font-medium">{h}</th>)}</tr></thead><tbody className="divide-y divide-slate-200">{items.map(i=>{const line=calculateNetLine(i);return <tr key={i.productoProveedorId}><td className="px-2 py-3"><p className="font-semibold">{i.nombre}</p><p className="text-slate-500">{i.codigo} · {i.unidad}</p>{!line && <p className="text-rose-600">Revisa los importes</p>}</td>{([['cantidad','Cantidad','0.001'],['precioUnitario','Precio unitario','0.0001'],['descuento','Descuento','0.01']] as const).map(([key,title,increment])=><td key={key} className="px-2 py-2"><input aria-label={`${title}: ${i.nombre}`} type="number" min="0" step={increment} className={`${field} min-w-[65px]`} value={i[key]} onChange={e=>updateItem(i.productoProveedorId,key,e.target.value)}/></td>)}<td className="whitespace-nowrap px-2 font-semibold tabular-nums">{line?amount(line.total):'—'}</td><td><Button variant="ghost" size="sm" type="button" aria-label={`Quitar ${i.nombre}`} onClick={()=>setItems(old=>old.filter(x=>x.productoProveedorId!==i.productoProveedorId))}><Trash2 size={15}/></Button></td></tr>})}</tbody></table></div>}
+            <DocumentItemsTable rows={items.map(item => {
+              const line = calculateNetLine(item);
+              return {
+                ...item, id: item.productoProveedorId, total: line?.total ?? null,
+                description: <><p>{item.codigo} · {item.unidad}</p>{!line && <p className="text-rose-600">Revisa los importes</p>}</>,
+              };
+            })} moneda={moneda} onChange={updateItem}
+              onRemove={id => setItems(old => old.filter(item => item.productoProveedorId !== id))}
+              empty={provider ? 'Aún no has agregado productos.' : 'Selecciona un proveedor para agregar productos.'}/>
             <p className="text-xs text-slate-500">{items.length} productos agregados</p>
           </section>
         </fieldset>

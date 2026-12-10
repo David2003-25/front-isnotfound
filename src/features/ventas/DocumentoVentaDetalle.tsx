@@ -6,23 +6,24 @@ import { DocumentTotals } from '../../components/comercial/DocumentTotals';
 import { etiquetaAfeccionHistorica } from '../../components/comercial/afectacionIgv';
 import { fechaDocumento, importeDocumento, nombreMoneda, precioDocumento } from '../../components/comercial/formatoDocumento';
 import { DataTable } from '../../components/data/DataTable';
+import { etiquetaCodigo, presentacionEstado } from '../../components/data/estados';
 import { DetailField } from '../../components/data/DetailField';
 import { PageContainer } from '../../components/layout/PageContainer';
 import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { Dialog } from '../../components/ui/Dialog';
 import { QueryState } from '../../components/ui/QueryState';
 import { useAuth } from '../../context/AuthContext';
 import { useResource } from '../../hooks/useResource';
-import type { TipoVenta } from '../../services/ventasService';
+import { useToast } from '../../hooks/useToast';
+import { ventasService, type TipoVenta } from '../../services/ventasService';
 import type { Comprobante, DocumentoResumen, DocumentoVenta, VentaResponse } from '../../types/ventas';
 import { greFromSale } from '../movimientos/rutasMovimientos';
 import { NotaForm } from './DocumentosAsociados';
 import { ProformaPdfButton } from './ProformaPdfButton';
-import { accionesVenta, accionDisponible, esVenta, estadoDespacho, estadoProforma, formaPago, type AccionVenta } from './registroComercial';
+import { accionesVenta, accionDisponible, esVenta, estadoDespacho, estadoProforma, formaPago, importeEmitido, puedeGestionarProforma, type AccionVenta } from './registroComercial';
 import { useDocumentPdf } from './useDocumentPdf';
-
-const fmt = (n: number | null) => n == null ? '—' : Number(n).toFixed(2);
 
 function ComprobanteDetalle({ doc, onClose }: { doc: DocumentoResumen; onClose: () => void }) {
   const resource = useResource<Comprobante>(`/api/comprobante/buscar/${doc.id}`);
@@ -31,20 +32,20 @@ function ComprobanteDetalle({ doc, onClose }: { doc: DocumentoResumen; onClose: 
   return <Dialog isOpen title={doc.numeroCompleto} maxWidth="xl" onClose={onClose}>
     <QueryState {...resource}/>
     {x && <div className="space-y-3">
-      <p>{x.tipoDocumento} · {x.fechaEmision}</p>
+      <p>{etiquetaCodigo(x.tipoDocumento)} · {fechaDocumento(x.fechaEmision)}</p>
       <p className="text-xs text-slate-500">Comprobante simulado.</p>
       <DataTable rows={x.detalles} columns={[
         { key: 'p', label: 'Producto', render: d => d.nombreProducto },
-        { key: 'q', label: 'Cantidad', render: d => d.cantidad },
+        { key: 'q', label: 'Cantidad', align: 'number', render: d => d.cantidad },
         { key: 'af', label: 'Afectación', render: d => etiquetaAfeccionHistorica(d.tipoAfeccion) },
-        { key: 'igv', label: 'IGV', render: d => fmt(d.igv) },
-        { key: 't', label: 'Total', render: d => fmt(d.total) },
+        { key: 'igv', label: 'IGV', align: 'number', render: d => importeDocumento(d.igv, x.moneda) },
+        { key: 't', label: 'Total', align: 'number', render: d => importeDocumento(d.total, x.moneda) },
       ]}/>
       <div className="grid grid-cols-2 gap-3">
-        <DetailField label="Subtotal" value={`${x.moneda} ${fmt(x.subtotal)}`}/>
-        <DetailField label="Descuento" value={`${x.moneda} ${fmt(x.descuento)}`}/>
-        <DetailField label="IGV" value={`${x.moneda} ${fmt(x.igv)}`}/>
-        <DetailField label="Total" value={`${x.moneda} ${fmt(x.importeTotal)}`}/>
+        <DetailField label="Subtotal" value={importeDocumento(x.subtotal, x.moneda)}/>
+        <DetailField label="Descuento" value={importeDocumento(x.descuento, x.moneda)}/>
+        <DetailField label="IGV" value={importeDocumento(x.igv, x.moneda)}/>
+        <DetailField label="Total" value={importeDocumento(x.importeTotal, x.moneda)}/>
       </div>
     </div>}
   </Dialog>;
@@ -71,7 +72,8 @@ function DocumentosDeVenta({ venta, canSell, canDispatch, onConsult }: {
         {documents.map(({ doc, kind, label }) => <li key={doc.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
           <div className="min-w-0">
             <p className="break-words text-sm font-medium">{label} · {doc.numeroCompleto}</p>
-            <p className="break-words text-xs text-slate-500">{fechaDocumento(doc.fecha)}{doc.estado ? ` · ${doc.estado}` : ''}</p>
+            <p className="break-words text-xs text-slate-500">{fechaDocumento(doc.fecha)}{doc.estado
+              ? ` · ${kind === 'devolucion' ? presentacionEstado('devolucion', doc.estado).label : etiquetaCodigo(doc.estado)}` : ''}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {kind === 'comprobante' && canSell &&
@@ -98,6 +100,9 @@ export function DocumentoVentaDetalle({ tipo }: { tipo: TipoVenta }) {
   const canSell = hasModule('VENTAS');
   const canDispatch = canSell || hasModule('ALMACENES');
   const [doc, setDoc] = useState<DocumentoResumen | null>(null);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelBusy, setCancelBusy] = useState(false);
+  const toast = useToast();
   const action = accionesVenta.find(({ key }) => key === params.get('accion'))?.key;
 
   function changeAction(value?: AccionVenta) {
@@ -114,21 +119,39 @@ export function DocumentoVentaDetalle({ tipo }: { tipo: TipoVenta }) {
 
   const venta = esVenta(x) ? x : null;
   const proforma = esVenta(x) ? null : x;
+  const canManageQuote = proforma && puedeGestionarProforma(proforma, canSell);
   const enabledAction = venta && action && accionDisponible(venta, action, canSell, canDispatch) ? action : undefined;
   const moneda = x.moneda;
   const rows: (DocumentoVenta['detalles'][number] & { despacho: { despachado: number; pendiente: number } | null })[] = venta
     ? venta.detalles.map(d => ({ ...d, despacho: { despachado: d.cantidadDespachada, pendiente: d.cantidadPendiente } }))
     : x.detalles.map(d => ({ ...d, despacho: null }));
 
+  async function cancelQuote() {
+    if (!proforma || !canManageQuote || cancelBusy) return;
+    setCancelBusy(true);
+    try {
+      await ventasService.cancelar(proforma.id);
+      toast.success('Proforma cancelada.');
+      setCancelOpen(false);
+      resource.reload();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'No se pudo cancelar la proforma.');
+    } finally {
+      setCancelBusy(false);
+    }
+  }
+
   return <PageContainer header={null} scrollable={false}>
     {venta && action && !enabledAction && <Alert type="warning" message="La acción solicitada no está disponible para esta venta."/>}
     <DocumentLayout summary={<DocumentTotals title={venta ? 'Resumen de venta' : 'Resumen de proforma'} moneda={moneda}
-      subtotal={x.subtotal} descuento={x.descuento} igv={x.igv} total={venta?.importeTotalOriginal ?? proforma?.importeTotal ?? null}
+      subtotal={x.subtotal} descuento={x.descuento} igv={x.igv} total={importeEmitido(x)}
       vigente={venta?.importeVigente}>
       {proforma && <>
-        {proforma.estado === 'VIGENTE' && canSell && <Button type="button" size="sm" className="w-full"
+        {canManageQuote && <Button type="button" size="sm" className="w-full"
           onClick={() => nav(`/ventas/nuevo?proforma=${encodeURIComponent(proforma.id)}`)}>Generar venta</Button>}
         {canSell && <ProformaPdfButton doc={proforma} label="Descargar PDF" fullWidth/>}
+        {canManageQuote && <Button type="button" variant="outline" size="sm" className="w-full"
+          onClick={() => setCancelOpen(true)}>Cancelar proforma</Button>}
       </>}
       {venta && accionesVenta.map(({ key, label }) => <Button type="button" key={key} size="sm"
         variant={key === 'gre' ? 'primary' : 'outline'} className="w-full" disabled={!accionDisponible(venta, key, canSell, canDispatch)}
@@ -163,11 +186,11 @@ export function DocumentoVentaDetalle({ tipo }: { tipo: TipoVenta }) {
               Despachado: {d.despacho.despachado} · Pendiente: {d.despacho.pendiente}
             </p>}
           </div> },
-          { key: 'q', label: 'Cantidad', render: d => <span className="whitespace-nowrap">{d.cantidad} {d.unidadBase}</span> },
-          { key: 'price', label: 'Precio unit.', render: d => <span className="whitespace-nowrap">{precioDocumento(d.precioUnitario, moneda)}</span> },
-          { key: 'd', label: 'Descuento', render: d => <span className="whitespace-nowrap">{importeDocumento(d.descuento, moneda)}</span> },
-          { key: 'igv', label: 'IGV', render: d => <span className="whitespace-nowrap">{importeDocumento(d.igv, moneda)}</span> },
-          { key: 't', label: 'Total', render: d => <span className="whitespace-nowrap font-medium">{importeDocumento(d.total, moneda)}</span> },
+          { key: 'q', label: 'Cantidad', align: 'number', render: d => <>{d.cantidad} {d.unidadBase}</> },
+          { key: 'price', label: 'Precio unit.', align: 'number', render: d => precioDocumento(d.precioUnitario, moneda) },
+          { key: 'd', label: 'Descuento', align: 'number', render: d => importeDocumento(d.descuento, moneda) },
+          { key: 'igv', label: 'IGV', align: 'number', render: d => importeDocumento(d.igv, moneda) },
+          { key: 't', label: 'Total', align: 'number', render: d => <span className="font-medium">{importeDocumento(d.total, moneda)}</span> },
         ]}/>
       </DocumentSection>
       {venta && <DocumentosDeVenta venta={venta} canSell={canSell} canDispatch={canDispatch} onConsult={setDoc}/>}
@@ -176,5 +199,7 @@ export function DocumentoVentaDetalle({ tipo }: { tipo: TipoVenta }) {
     {venta?.factura && (enabledAction === 'nc' || enabledAction === 'nd') &&
       <NotaForm key={enabledAction} venta={venta} factura={venta.factura} credito={enabledAction === 'nc'} onClose={() => changeAction()} onSaved={resource.reload}/>}
     {doc && <ComprobanteDetalle doc={doc} onClose={() => setDoc(null)}/>}
+    <ConfirmDialog isOpen={cancelOpen && !!canManageQuote} title="Cancelar proforma" message="¿Confirmas la cancelación de la proforma?"
+      isLoading={cancelBusy} onClose={() => { if (!cancelBusy) setCancelOpen(false); }} onConfirm={cancelQuote}/>
   </PageContainer>;
 }

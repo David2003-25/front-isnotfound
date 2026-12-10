@@ -7,6 +7,7 @@ import { PageToolbar } from '../../components/layout/PageToolbar';
 import { ListFilters } from '../../components/layout/ListFilters';
 import { Button } from '../../components/ui/Button';
 import { UnderlineInput } from '../../components/forms/UnderlineInput';
+import { identificadorInput } from '../../components/forms/identificadorInput';
 import { QueryState } from '../../components/ui/QueryState';
 import { RecordCards } from '../../components/data/RecordCards';
 import { StatusBadge } from '../../components/data/StatusBadge';
@@ -20,7 +21,7 @@ import { useEstadoRegistro } from '../../hooks/useEstadoRegistro';
 import { sucursalService } from '../../services/configuracionService';
 import { HttpError } from '../../services/httpClient';
 import { sucursalesEmpresaUrl } from '../../services/rutasAdministrativas';
-import { camposModificados, validarIdentificador } from '../../utils/identificadores';
+import { camposModificados, esUbigeoValido, validarIdentificador } from '../../utils/identificadores';
 import type { Sucursal, CrearSucursal } from '../../types/configuracion';
 import type { Empresa } from '../../types/empresa';
 function SucursalForm({
@@ -77,7 +78,7 @@ function SucursalForm({
       throw new Error('Completa el código y nombre.');
     }
 
-    if (draft.ubigeo && !/^\d{6}$/.test(draft.ubigeo)) {
+    if (draft.ubigeo && !esUbigeoValido(draft.ubigeo)) {
       throw new Error('El ubigeo debe contener 6 dígitos.');
     }
 
@@ -195,16 +196,8 @@ function SucursalForm({
           id="sucursal-ubigeo"
           label="Ubigeo"
           placeholder="6 dígitos"
-          inputMode="numeric"
-          maxLength={6}
-          pattern="[0-9]{6}"
           value={draft.ubigeo ?? ''}
-          onChange={e =>
-            set(
-              'ubigeo',
-              e.target.value.replace(/\D/g, '').slice(0, 6)
-            )
-          }
+          {...identificadorInput(6, value => set('ubigeo', value))}
         />
       </ModalFormSection>
 

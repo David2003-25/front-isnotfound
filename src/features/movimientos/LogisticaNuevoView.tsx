@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { DocumentSection } from '../../components/comercial/DocumentLayout';
 import { ProductSelector } from '../../components/comercial/ProductSelector';
 import { UnderlineInput } from '../../components/forms/UnderlineInput';
+import { identificadorInput } from '../../components/forms/identificadorInput';
 import { UnderlineSelect } from '../../components/forms/UnderlineSelect';
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
@@ -17,7 +18,7 @@ import type { OpcionAlmacen } from '../../types/compras';
 import type { Gre, StockLocal, VentaLogistica } from '../../types/logistica';
 import { options } from '../ventas/opciones';
 import { changeSale, changeWarehouse, collectQuantities, hasQuantity, movementRows, physicalEligible, salesFromGuides, transportPayload,
-  warehouseLabel, type TransportMode, type TransportValues } from './logisticaFormulario';
+  validarTransporte, warehouseLabel, type TransportMode, type TransportValues } from './logisticaFormulario';
 import { generalGrid, MovementQuantities, TransportFields } from './MovimientoFields';
 import { MovimientoPage } from './MovimientoPage';
 
@@ -61,6 +62,7 @@ function GreForm({ initialSale }: { initialSale: string }) {
   function prepare() {
     if (!sale || !warehouses.data?.some(item => item.id === warehouse)) throw new Error('Selecciona una venta y un almacén válidos.');
     if (!address.trim()) throw new Error('Ingresa la dirección de llegada.');
+    validarTransporte(mode, transport);
     const detalles = collectQuantities(rows, draft.quantities, 'detalleVentaId');
     const data = { ventaId: sale.id, almacenOrigenId: warehouse, ...transportPayload(mode, transport),
       direccionLlegada: address, ubigeoLlegada: draft.ubigeo ?? sale.clienteUbigeo, observaciones: observations || null, detalles };
@@ -80,10 +82,10 @@ function GreForm({ initialSale }: { initialSale: string }) {
               options={options(sales.data ?? [], item => `${item.numeroCompleto} — ${item.clienteRazonSocial}`)} onChange={e => requestSale(e.target.value)}/>}
           <UnderlineSelect label="Almacén de origen" required value={warehouse} disabled={warehouses.loading || !!warehouses.error}
             options={options(warehouses.data ?? [], warehouseLabel)} onChange={e => setWarehouse(e.target.value)}/>
-          <UnderlineInput label="Dirección de llegada" required disabled={!sale} value={address}
+          <UnderlineInput label="Dirección de llegada" required maxLength={250} disabled={!sale} value={address}
             onChange={e => setDraft(current => ({ ...current, address: e.target.value }))}/>
           <UnderlineInput label="Ubigeo de llegada" disabled={!sale} value={ubigeo}
-            onChange={e => setDraft(current => ({ ...current, ubigeo: e.target.value }))}/>
+            {...identificadorInput(6, value => setDraft(current => ({ ...current, ubigeo: value })), null)}/>
         </div>
         {draft.saleId && <QueryState {...detail}/>}
         {sale?.clienteRazonSocial && <p className="text-xs text-slate-600">Destinatario · <span className="font-medium text-slate-900">{sale.clienteRazonSocial}</span></p>}
@@ -98,7 +100,7 @@ function GreForm({ initialSale }: { initialSale: string }) {
           limitLabel="Pendiente" quantityLabel="Cantidad" onChange={(id, value) => setDraft(current => ({ ...current, quantities: { ...current.quantities, [id]: value } }))}/>
           : <p className="text-[13px] text-slate-600">{!draft.saleId ? 'Selecciona una venta para ver sus productos pendientes.'
             : detail.error ? 'Consulta la venta para cargar sus productos.' : detail.loading ? 'Cargando productos…' : 'Esta venta no tiene productos pendientes.'}</p>}
-        <UnderlineInput label="Observaciones" value={observations} onChange={e => setObservations(e.target.value)}/>
+        <UnderlineInput label="Observaciones" maxLength={250} value={observations} onChange={e => setObservations(e.target.value)}/>
       </DocumentSection>
     </MovimientoPage>
     <ConfirmDialog isOpen={nextSale !== null} title="¿Cambiar de venta?" message="Se restablecerán las cantidades, la dirección y el ubigeo."
@@ -150,6 +152,7 @@ export function TrasladoForm() {
     const ids = new Set(warehouses.data?.map(item => item.id));
     if (!ids.has(origin) || !ids.has(destination) || origin === destination) throw new Error('Selecciona almacenes de origen y destino distintos.');
     if (rows.length !== selected.length) throw new Error('Retira los productos que ya no tienen stock apto en el origen.');
+    validarTransporte(mode, transport);
     const detalles = collectQuantities(rows, quantities, 'productoId', false);
     const data = { almacenOrigenId: origin, almacenDestinoId: destination, ...transportPayload(mode, transport), observaciones: observations || null, detalles };
     return () => httpClient('/api/traslado/registrar', { method: 'POST', data });
@@ -185,7 +188,7 @@ export function TrasladoForm() {
       </DocumentSection>
       <DocumentSection compact title="Transporte">
         <TransportFields mode={mode} onMode={setMode} values={transport} onValues={setTransport}/>
-        <UnderlineInput label="Observaciones" value={observations} onChange={e => setObservations(e.target.value)}/>
+        <UnderlineInput label="Observaciones" maxLength={250} value={observations} onChange={e => setObservations(e.target.value)}/>
       </DocumentSection>
     </MovimientoPage>
     {picker && <ProductSelector isOpen options={pickerOptions} onClose={() => setPicker(false)}

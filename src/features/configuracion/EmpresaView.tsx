@@ -7,11 +7,13 @@ import { Alert } from '../../components/ui/Alert';
 import { QueryState } from '../../components/ui/QueryState';
 import { Dialog } from '../../components/ui/Dialog';
 import { DiscardChangesDialog } from '../../components/forms/DiscardChangesDialog';
+import { identificadorInput } from '../../components/forms/identificadorInput';
 import { useResource } from '../../hooks/useResource';
 import { useToast } from '../../hooks/useToast';
 import { empresaService } from '../../services/empresaService';
 import { resolveAssetUrl } from '../../services/httpClient';
 import type { Empresa, ActualizarEmpresa } from '../../types/empresa';
+import { esRucValido, esUbigeoValido } from '../../utils/identificadores';
 
 function toDraft(e: Empresa): ActualizarEmpresa {
   const { ruc, razonSocial, nombreComercial, direccionFiscal, departamento, provincia, distrito, ubigeo, telefono, email } = e;
@@ -108,7 +110,7 @@ function EmpresaProfile({ empresa: initial }: { empresa: Empresa }) {
   const toast = useToast();
   const visibleValues = (values: ActualizarEmpresa) => JSON.stringify(values, (_, value: unknown) => value ?? '');
   const dirty = visibleValues(draft) !== visibleValues(toDraft(empresa));
-  const validRuc = /^[0-9]{11}$/.test(draft.ruc);
+  const validRuc = esRucValido(draft.ruc);
   useLayoutEffect(() => {
     if (!editing && restoreEditFocus.current) {
       editButton.current?.focus({ preventScroll: true });
@@ -131,6 +133,10 @@ function EmpresaProfile({ empresa: initial }: { empresa: Empresa }) {
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (saving.current || confirmDiscard || !dirty || !validRuc || !draft.razonSocial.trim()) return;
+    if (draft.ubigeo && !esUbigeoValido(draft.ubigeo)) {
+      setError('El ubigeo debe contener 6 dígitos.');
+      return;
+    }
     saving.current = true;
     setBusy(true); setError('');
     try {
@@ -146,14 +152,15 @@ function EmpresaProfile({ empresa: initial }: { empresa: Empresa }) {
     const isRuc = key === 'ruc';
     const isUbigeo = key === 'ubigeo';
     const invalid = isRuc && !validRuc;
+    const change = (value: string) => setDraft(current => ({ ...current, [key]: value }));
     return <input id={`empresa-${key}`} aria-label={label} aria-invalid={invalid || undefined}
       title={invalid ? 'El RUC debe contener 11 dígitos.' : undefined}
       value={draft[key] ?? ''} disabled={busy} required={isRuc || key === 'razonSocial'}
-      type={key === 'email' ? 'email' : 'text'} inputMode={isRuc ? 'numeric' : key === 'telefono' ? 'tel' : undefined}
-      maxLength={isRuc ? 11 : isUbigeo ? 6 : undefined} pattern={isRuc ? '[0-9]{11}' : isUbigeo ? '[0-9]{6}' : undefined}
+      type={key === 'email' ? 'email' : key === 'telefono' ? 'tel' : 'text'}
       placeholder={placeholder}
       className={`block w-full min-w-0 rounded-none border-0 border-b bg-transparent p-0 outline-none transition-colors placeholder:font-normal placeholder:text-slate-400 focus:ring-0 disabled:opacity-60 ${invalid ? 'border-rose-500 focus:border-rose-600' : 'border-slate-400 hover:border-slate-500 focus:border-blue-600'} ${className}`}
-      onChange={e => setDraft(d => ({...d,[key]: isRuc? e.target.value.replace(/\D/g, '').slice(0, 11): isUbigeo? e.target.value.replace(/\D/g, '').slice(0, 6): e.target.value}))}/>;
+      onChange={event => change(event.target.value)}
+      {...(isRuc || isUbigeo ? identificadorInput(isRuc ? 11 : 6, change) : {})}/>;
   }
   function field(key: keyof ActualizarEmpresa, label: string, placeholder = 'Ingresar') {
     if (!editing) return <Value label={label}>{empresa[key]}</Value>;

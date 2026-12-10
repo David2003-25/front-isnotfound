@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { DataTable } from '../../components/data/DataTable';
+import { cantidadDocumento, precioDocumento } from '../../components/comercial/formatoDocumento';
 import { DetailField } from '../../components/data/DetailField';
 import { StatusBadge } from '../../components/data/StatusBadge';
 import { Button } from '../../components/ui/Button';
@@ -151,16 +152,19 @@ function Existencias({
             {
               key: 'fisico',
               label: 'Físico',
-              render: row => row.stockFisico,
+              align: 'number',
+              render: row => cantidadDocumento(row.stockFisico),
             },
             {
               key: 'revision',
               label: 'En revisión',
-              render: row => row.stockRevision,
+              align: 'number',
+              render: row => cantidadDocumento(row.stockRevision),
             },
             {
               key: 'utilizable',
               label: 'Utilizable',
+              align: 'number',
               render: row =>
                 row.stockFisico - row.stockRevision,
             },
@@ -216,12 +220,7 @@ export function ProductoDetalleModal({
   const price =
     producto?.precioUnitarioVenta == null
       ? 'Sin precio'
-      : `S/ ${Number(
-          producto.precioUnitarioVenta
-        ).toLocaleString('es-PE', {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 4,
-        })}`;
+      : precioDocumento(producto.precioUnitarioVenta, 'PEN');
 
   // Reiniciar scroll al cambiar de pestaña
   useEffect(() => {

@@ -8,6 +8,7 @@ import { TableActions } from '../../components/data/TableActions';
 import { ModalFormSection } from '../../components/forms/ModalFormSection';
 import { RecordFormDialog } from '../../components/forms/RecordFormDialog';
 import { UnderlineInput } from '../../components/forms/UnderlineInput';
+import { identificadorInput } from '../../components/forms/identificadorInput';
 import { AdvancedFilters, optionsFrom } from '../../components/layout/AdvancedFilters';
 import { ListFilters } from '../../components/layout/ListFilters';
 import { PageContainer } from '../../components/layout/PageContainer';
@@ -21,7 +22,7 @@ import { useResource } from '../../hooks/useResource';
 import { ventasService } from '../../services/ventasService';
 import { HttpError } from '../../services/httpClient';
 import type { Cliente } from '../../types/ventas';
-import { camposModificados, esRucValido } from '../../utils/identificadores';
+import { camposModificados, esRucValido, esUbigeoValido } from '../../utils/identificadores';
 
 const fields = [
   ['ruc', 'RUC', 11, '11 dígitos'],
@@ -50,6 +51,10 @@ function ClienteForm({ record, onClose, onSaved }: { record: Cliente | null; onC
     const isRuc = key === 'ruc';
     const numeric = isRuc || key === 'ubigeo';
     const validateLength = numeric && (!record || values[key] !== initial[key]);
+    const change = (value: string) => {
+      if (isRuc) setRucDuplicado(false);
+      setValues(current => ({ ...current, [key]: value }));
+    };
 
     return (
       <div className={wide ? 'min-w-0 sm:col-span-2' : 'min-w-0'}>
@@ -57,20 +62,15 @@ function ClienteForm({ record, onClose, onSaved }: { record: Cliente | null; onC
           id={`cliente-${key}`}
           label={label}
           counter={isRuc ? limit : undefined}
-          maxLength={numeric ? undefined : limit}
+          maxLength={limit}
           required={(isRuc && (!record || cambiaRuc)) || key === 'razonSocial'}
           aria-invalid={isRuc && rucDuplicado || undefined}
           type={key === 'correoElectronico' ? 'email' : key === 'telefono' ? 'tel' : 'text'}
-          inputMode={numeric ? 'numeric' : undefined}
-          pattern={validateLength ? `[0-9]{${limit}}` : undefined}
           title={validateLength ? `Debe contener ${limit} dígitos` : undefined}
           placeholder={placeholder}
           value={values[key]}
-          onChange={event => {
-            const value = event.currentTarget.value;
-            if (isRuc) setRucDuplicado(false);
-            setValues(current => ({ ...current, [key]: numeric ? value.replace(/\D/g, '').slice(0, limit) : value }));
-          }}
+          onChange={event => change(event.currentTarget.value)}
+          {...(numeric ? identificadorInput(limit, change, validateLength ? limit : null) : {})}
         />
         {isRuc && record && cambiaRuc && <button type="button"
           className="mt-1 text-xs font-medium text-primary hover:underline" onClick={() => {
@@ -85,6 +85,7 @@ function ClienteForm({ record, onClose, onSaved }: { record: Cliente | null; onC
     if (!values.razonSocial.trim()) throw new Error('La razón social es obligatoria.');
     const { ruc, ...data } = Object.fromEntries(fields.map(([key]) => [key, values[key].trim()])) as Record<FieldKey, string>;
     if ((!record || cambiaRuc) && !esRucValido(ruc)) throw new Error('El RUC debe contener exactamente 11 dígitos.');
+    if (data.ubigeo && data.ubigeo !== initial.ubigeo && !esUbigeoValido(data.ubigeo)) throw new Error('El ubigeo debe contener 6 dígitos.');
     try {
       if (record) await ventasService.actualizarCliente({ ...camposModificados(initial, data), id: record.id, ruc: cambiaRuc ? ruc : undefined });
       else await ventasService.crearCliente({ ...data, ruc });
@@ -319,7 +320,7 @@ function ClienteCard({
 
           <Button
             type="button"
-            variant="outline"
+            variant="outlinePrimary"
             size="sm"
             onClick={onDetail}
           >

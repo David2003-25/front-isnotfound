@@ -112,7 +112,7 @@ export function PresentacionesPanel({ producto, requestAction, onDirtyChange, on
       {!resource.loading && !resource.error && (
         <DataTable rows={resource.data ?? []} columns={[
           { key: 'nombre', label: 'Presentación', render: row => row.nombre },
-          { key: 'cantidad', label: 'Equivalencia', render: row => row.cantidadPresentacion + ' ' + producto.unidadMedidaNombre },
+          { key: 'cantidad', label: 'Equivalencia', align: 'number', render: row => row.cantidadPresentacion + ' ' + producto.unidadMedidaNombre },
           { key: 'estado', label: 'Estado', render: row => <StatusBadge active={row.estado} /> },
           { key: 'acciones', label: '', render: row => (
             <TableActions active={row.estado} onEdit={() => setForm(row)} onToggle={() => estado.setTarget(row)} />

@@ -32,10 +32,10 @@ export function CompraDetalle({ compra }: { compra: CompraResponse }) {
             <p className="font-medium">{item.productoNombre}</p>
             <p className="text-xs text-slate-500">{item.codigoProducto}</p>
           </div> },
-          { key: 'cantidad', label: 'Cantidad', render: item => <span className="whitespace-nowrap">{item.cantidad} {item.unidadBase}</span> },
-          { key: 'precio', label: 'Precio unit.', render: item => <span className="whitespace-nowrap">{precioDocumento(item.precioUnitario, moneda)}</span> },
-          { key: 'descuento', label: 'Descuento', render: item => <span className="whitespace-nowrap">{importeDocumento(item.descuento, moneda)}</span> },
-          { key: 'total', label: 'Total', render: item => <span className="whitespace-nowrap font-medium">{importeDocumento(item.total, moneda)}</span> },
+          { key: 'cantidad', label: 'Cantidad', align: 'number', render: item => <>{item.cantidad} {item.unidadBase}</> },
+          { key: 'precio', label: 'Precio unit.', align: 'number', render: item => precioDocumento(item.precioUnitario, moneda) },
+          { key: 'descuento', label: 'Descuento', align: 'number', render: item => importeDocumento(item.descuento, moneda) },
+          { key: 'total', label: 'Total', align: 'number', render: item => <span className="font-medium">{importeDocumento(item.total, moneda)}</span> },
         ]}/>
       </DocumentSection>
     </DocumentLayout>

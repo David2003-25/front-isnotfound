@@ -1,14 +1,76 @@
-import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { EllipsisVertical, Pencil, Power } from 'lucide-react';
-import { IconButton } from '../ui/IconButton';
-export function TableActions({active,onEdit,onToggle,extra=[]}:{active?:boolean;onEdit?:()=>void;onToggle?:()=>void;extra?:{label:string;onClick:()=>void}[]}) {
- const ref=useRef<HTMLDivElement>(null); const menu=useRef<HTMLDivElement>(null); const [pos,setPos]=useState<{top:number;left:number;container:Element}|null>(null);
- useEffect(()=>{if(!pos)return;const close=()=>setPos(null);const outside=(e:PointerEvent)=>{if(!ref.current?.contains(e.target as Node)&&!menu.current?.contains(e.target as Node))close()};const key=(e:KeyboardEvent)=>{
-   if(e.key!=='Escape')return;
-   if(pos.container!==document.body){e.preventDefault();e.stopPropagation();ref.current?.querySelector('button')?.focus();}
-   close();
- };if(pos.container!==document.body)menu.current?.querySelector('button')?.focus();document.addEventListener('pointerdown',outside);document.addEventListener('keydown',key);window.addEventListener('scroll',close,true);window.addEventListener('resize',close);return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',key);window.removeEventListener('scroll',close,true);window.removeEventListener('resize',close)}},[pos]);
- const action=(fn:()=>void)=>{ref.current?.querySelector('button')?.focus({preventScroll:true});setPos(null);fn()};
- return <div ref={ref} className="flex justify-end"><IconButton label="Acciones" aria-expanded={!!pos} onClick={e=>{const r=e.currentTarget.getBoundingClientRect();setPos(pos?null:{top:Math.min(r.bottom+4,Math.max(8,window.innerHeight-((extra.length+(onEdit?1:0)+(onToggle?1:0))*34+16))),left:Math.max(8,r.right-152),container:e.currentTarget.closest('[role="dialog"]')??document.body})}}><EllipsisVertical size={17}/></IconButton>{pos&&createPortal(<div ref={menu} style={{top:pos.top,left:pos.left}} className="fixed z-40 w-38 rounded-lg border border-slate-200 bg-white p-1 shadow-lg text-xs">{extra.map(item=><button key={item.label} type="button" className="flex w-full items-center gap-2 rounded px-3 py-2 hover:bg-slate-100" onClick={()=>action(item.onClick)}>{item.label}</button>)}{onEdit&&<button type="button" className="flex w-full items-center gap-2 rounded px-3 py-2 hover:bg-slate-100" onClick={()=>action(onEdit)}><Pencil size={14}/>Editar</button>}{onToggle&&<button type="button" className="flex w-full items-center gap-2 rounded px-3 py-2 hover:bg-slate-100" onClick={()=>action(onToggle)}><Power size={14}/>{active?'Desactivar':'Reactivar'}</button>}</div>,pos.container)}</div>
+import { useAnchoredPopover } from '../../hooks/useAnchoredPopover';
+import { Button } from '../ui/Button';
+import { accionesFila, type AccionFila, type AccionesFilaProps } from './accionesFila';
+
+export function TableActions(props: AccionesFilaProps) {
+  const actions = accionesFila(props);
+  if (!actions.length) return null;
+  if (actions.length === 1) {
+    const { label, onClick } = actions[0];
+    return <div className="flex justify-end">
+      <Button type="button" size="sm" variant="outlinePrimary" onClick={onClick}>{label}</Button>
+    </div>;
+  }
+  return <ActionMenu actions={actions}/>;
+}
+
+function ActionMenu({ actions }: { actions: AccionFila[] }) {
+  const id = useId();
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const startAt = useRef(0);
+  const [open, setOpen] = useState(false);
+  useAnchoredPopover(open, setOpen, root, trigger, menu, 184, 264, false, 'end');
+
+  useLayoutEffect(() => {
+    if (open) menu.current?.querySelectorAll('button')[startAt.current]?.focus();
+  }, [open]);
+
+  function close() {
+    setOpen(false);
+    trigger.current?.focus({ preventScroll: true });
+  }
+
+  function move(event: KeyboardEvent<HTMLDivElement>) {
+    const items = Array.from(event.currentTarget.querySelectorAll('button'));
+    const index = items.findIndex(item => item === event.currentTarget.ownerDocument.activeElement);
+    const target = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+      : event.key === 'ArrowDown' ? (index + 1) % items.length
+        : event.key === 'ArrowUp' ? (index - 1 + items.length) % items.length : -1;
+    if (target < 0) return;
+    event.preventDefault();
+    items[target]?.focus();
+  }
+
+  return <div ref={root} className="flex justify-end" onBlur={event => {
+    if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+  }} onKeyDown={event => {
+    if (event.key !== 'Escape' || !open) return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+  }}>
+    <Button type="button" ref={trigger} size="sm" variant="ghost" className="size-8 !p-0"
+      aria-label="Acciones" aria-haspopup="menu" aria-controls={id} aria-expanded={open}
+      onClick={() => { startAt.current = 0; setOpen(current => !current); }}
+      onKeyDown={event => {
+        if (open || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return;
+        event.preventDefault();
+        startAt.current = event.key === 'ArrowUp' ? actions.length - 1 : 0;
+        setOpen(true);
+      }}><EllipsisVertical size={17} aria-hidden="true"/></Button>
+    <div ref={menu} id={id} popover="manual" role="menu" aria-label="Acciones" onKeyDown={move}
+      className="fixed m-0 overflow-y-auto overscroll-contain rounded-lg border border-slate-200 bg-white p-1 text-left text-xs text-slate-800 shadow-md">
+      {open && actions.map(({ label, onClick, kind }) => <button key={label} type="button" role="menuitem" tabIndex={-1}
+        className="flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-50 focus:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0058bc]"
+        onClick={() => { close(); onClick(); }}>
+        {kind === 'edit' && <Pencil size={14} aria-hidden="true"/>}
+        {kind === 'toggle' && <Power size={14} aria-hidden="true"/>}
+        {label}
+      </button>)}
+    </div>
+  </div>;
 }

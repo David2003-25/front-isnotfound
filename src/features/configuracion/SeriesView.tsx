@@ -25,7 +25,7 @@ function SerieForm({series,onClose,onSaved}:{series:Serie[];onClose:()=>void;onS
   const [confirmada,setConfirmada]=useState(false);
   const activa=series.find(s=>s.estado&&s.tipoDocumento===draft.tipoDocumento);
   const codigo=draft.serie.trim().toUpperCase();
-  return <RecordFormDialog title="Nueva serie" description="Configura la numeración documental de tu sucursal." submitText={activa?'Confirmar cambio':'Registrar serie'} onClose={onClose} onSaved={onSaved} onSave={()=>{
+  return <RecordFormDialog title="Nueva serie" description="Configura la numeración documental de tu sucursal." submitText={activa?'Confirmar cambio':'Registrar serie'} dirty={!!(draft.tipoDocumento || draft.serie || confirmada)} onClose={onClose} onSaved={onSaved} onSave={()=>{
     if(!draft.tipoDocumento||! /^[A-Z0-9]{1,12}$/.test(codigo))throw new Error('Selecciona un documento e ingresa una serie alfanumérica de hasta 12 caracteres.');
     if(activa&&!confirmada)throw new Error('Confirma expresamente la sustitución de la serie activa.');
     const data={...draft,serie:codigo};

@@ -1,7 +1,168 @@
+import type { TipoAfeccion } from './catalogo';
+import type { ImportesLineaRequest, Moneda } from './comercial';
+
 export interface Cliente {id:string;ruc:string;razonSocial:string;correoElectronico:string|null;telefono:string|null;direccion:string|null;ubigeo:string|null;departamento:string|null;provincia:string|null;distrito:string|null;estado:boolean}
-export interface DetalleVenta {id:string;productoId:string;productoCodigo:string;productoNombre:string;unidadBase:string;cantidad:number;precioUnitario:number;descuento:number;tipoAfeccion:string;igv:number;total:number;cantidadDespachada?:number;cantidadCancelada?:number;cantidadPendiente?:number;cantidadDevuelta?:number}
+
+interface DetalleProforma {
+  id: string;
+  productoId: string;
+  productoCodigo: string;
+  productoNombre: string;
+  unidadBase: string;
+  cantidad: number;
+  precioUnitario: number;
+  descuento: number;
+  tipoAfeccion: TipoAfeccion | null;
+  igv: number;
+  total: number;
+}
+
+interface DetalleVenta extends DetalleProforma {
+  cantidadDespachada: number;
+  cantidadCancelada: number;
+  cantidadPendiente: number;
+  cantidadDevuelta: number;
+  cantidadDevolvible: number;
+  entregaNeta: number;
+}
+
 export interface DocumentoResumen {id:string;numeroCompleto:string;tipo:string;fecha:string;importeTotal:number|null;estado:string|null}
-export interface DocumentoVenta {id:string;usuarioId?:string;usuarioNombre?:string;numeroCompleto:string;clienteId:string;clienteRazonSocial:string;serieId:string;moneda:string;estado:string;fechaProforma?:string;fechaVencimiento?:string;fechaVenta?:string;formaPago?:string;proformaId?:string|null;observaciones?:string;subtotal:number;descuento:number;igv:number;otrosCargos:number;importeTotal?:number;importeTotalOriginal?:number;importeVigente?:number;detalles:DetalleVenta[];factura?:DocumentoResumen;guiasRemision?:DocumentoResumen[];notasCredito?:DocumentoResumen[];notasDebito?:DocumentoResumen[];devoluciones?:DocumentoResumen[]}
-export interface ItemVenta {productoId:string;nombre:string;codigo:string;unidad:string;cantidad:string;precioUnitario:string;descuento:string;tipoAfeccion:string}
-export interface Comprobante {id:string;numeroCompleto:string;tipoDocumento:string;moneda:string;importeTotal:number;fechaEmision:string;motivo:string|null;detalles:{id:string;detalleVentaId:string;nombreProducto:string;cantidad:number;total:number}[]}
-export interface VentaLogistica {id:string;numeroCompleto:string;clienteDireccion:string;clienteUbigeo:string;detalles:{detalleVentaId:string;nombreProducto:string;unidadBase:string;pendiente:number}[]}
+
+interface ComercialResponse {
+  id: string;
+  serieId: string;
+  serie: string;
+  correlativo: number;
+  numeroCompleto: string;
+  clienteId: string;
+  clienteRazonSocial: string;
+  usuarioId: string;
+  usuarioNombre: string;
+  moneda: Moneda;
+  subtotal: number;
+  descuento: number;
+  igv: number;
+}
+
+export interface ProformaResponse extends ComercialResponse {
+  fechaProforma: string;
+  fechaVencimiento: string | null;
+  estado: 'VIGENTE' | 'ATENDIDA' | 'VENCIDA' | 'CANCELADA';
+  observaciones: string | null;
+  importeTotal: number;
+  detalles: DetalleProforma[];
+}
+
+export type FormaPago = 'CONTADO' | 'CREDITO';
+
+export interface VentaResponse extends ComercialResponse {
+  proformaId: string | null;
+  fechaVenta: string;
+  formaPago: FormaPago;
+  estado: 'PENDIENTE_DESPACHO' | 'DESPACHO_PARCIAL' | 'DESPACHADA' | 'CERRADA_CON_CANCELACION' | 'CANCELADA';
+  importeTotalOriginal: number;
+  importeVigente: number;
+  detalles: DetalleVenta[];
+  factura: DocumentoResumen | null;
+  guiasRemision: DocumentoResumen[];
+  notasCredito: DocumentoResumen[];
+  notasDebito: DocumentoResumen[];
+  devoluciones: DocumentoResumen[];
+}
+
+export type DocumentoVenta = ProformaResponse | VentaResponse;
+
+export interface ItemVentaRequest extends ImportesLineaRequest {
+  productoId: string;
+}
+
+export interface ItemVenta extends ItemVentaRequest {
+  id: string;
+  nombre: string;
+  unidad: string;
+  descuento: string;
+}
+
+interface ComercialRequest {
+  clienteId: string;
+  moneda: Moneda;
+  items: ItemVentaRequest[];
+}
+
+export interface CrearProformaRequest extends ComercialRequest {
+  fechaVencimiento: string | null;
+  observaciones: string | null;
+}
+
+export interface RegistrarVentaRequest extends ComercialRequest {
+  proformaId: string | null;
+  formaPago: FormaPago;
+}
+
+interface DetalleComprobante {
+  id: string;
+  detalleVentaId: string | null;
+  detalleReferenciaId: string | null;
+  codigoProducto: string;
+  nombreProducto: string;
+  unidadMedida: string;
+  cantidad: number;
+  precioUnitario: number;
+  descuento: number;
+  tipoAfeccion: TipoAfeccion | null;
+  igv: number;
+  total: number;
+}
+
+export interface Comprobante {
+  id: string;
+  numeroCompleto: string;
+  tipoDocumento: string;
+  serieId: string;
+  correlativo: number;
+  ventaId: string | null;
+  comprobanteReferenciaId: string | null;
+  fechaEmision: string;
+  moneda: Moneda;
+  subtotal: number;
+  descuento: number;
+  igv: number;
+  importeTotal: number;
+  motivo: string | null;
+  observaciones: string | null;
+  emisorRuc: string;
+  emisorRazonSocial: string;
+  emisorDireccion: string | null;
+  receptorRuc: string;
+  receptorRazonSocial: string;
+  receptorDireccion: string | null;
+  devolucionId: string | null;
+  detalles: DetalleComprobante[];
+}
+
+export type MotivoNota = 'ANULACION_OPERACION' | 'CANCELACION_PARCIAL' | 'DESCUENTO' | 'DEVOLUCION' | 'CORRECCION_PRECIO';
+
+interface NotaBase {
+  facturaId: string;
+  observaciones?: string | null;
+}
+
+interface DetalleNotaBase {
+  detalleFacturaId: string;
+  descripcionConcepto?: string | null;
+}
+
+export type NotaMonetariaRequest = NotaBase & {
+  motivo: 'DESCUENTO' | 'CORRECCION_PRECIO';
+  detalles: (DetalleNotaBase & { montoAjuste: string })[];
+};
+
+type NotaPorCantidad = NotaBase & { detalles: (DetalleNotaBase & { cantidad: string })[] };
+
+export type NotaCreditoRequest =
+  | NotaMonetariaRequest
+  | (NotaBase & { motivo: 'ANULACION_OPERACION'; detalles: [] })
+  | (NotaPorCantidad & { motivo: 'CANCELACION_PARCIAL' })
+  | (NotaPorCantidad & { motivo: 'DEVOLUCION'; devolucionId: string });
+
+export type NotaDebitoRequest = NotaMonetariaRequest & { motivo: 'CORRECCION_PRECIO' };

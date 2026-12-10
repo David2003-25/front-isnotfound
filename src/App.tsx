@@ -1,11 +1,13 @@
 import {MovimientosView} from './features/movimientos/MovimientosView';
 import {LogisticaListView} from './features/movimientos/LogisticaListView';
+import {DevolucionForm,NuevaGreView,TrasladoForm} from './features/movimientos/LogisticaNuevoView';
+import {movementCreationPaths} from './features/movimientos/rutasMovimientos';
 import {StockView, AlmacenesReporteView,KardexView} from './features/reportes/InventarioView';
 import { ClientesView } from './features/ventas/ClientesView';
 import { DocumentosVentaView, DocumentoVentaNuevo, DocumentoVentaDetalle } from './features/ventas/DocumentosVentaView';
 import { ProveedoresView } from './features/compras/ProveedoresView';
 import { DocumentosView, DocumentoDetalleView, DocumentoNuevoView } from './features/compras/DocumentosView';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { createBrowserRouter, RouterProvider, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { MainLayout } from './layouts/MainLayout';
@@ -20,7 +22,6 @@ import { RolesView } from './features/usuarios/RolesView';
 import { ReportesView } from './features/reportes/ReportesView';
 import { AuditoriaView } from './features/reportes/AuditoriaView';
 import { ProductosView } from './features/catalogo/ProductosView';
-import { ProductoDetalleView } from './features/catalogo/ProductoDetalleView';
 import { MaestroCatalogoView } from './features/catalogo/MaestroCatalogoView';
 import { Button } from './components/ui';
 
@@ -74,11 +75,8 @@ const DemoPage = ({ title }: { title: string }) => {
   );
 };
 
-export function App() {
+function AppRoutes() {
   return (
-    <AuthProvider>
-      <ToastProvider>
-        <BrowserRouter>
           <Routes>
             {/* Ruta pública: Login */}
             <Route
@@ -115,12 +113,15 @@ export function App() {
                       <Route path="/movimientos/gre" element={<ProtectedRoute module="ALMACENES"><LogisticaListView key="gre" kind="gre"/></ProtectedRoute>} />
                       <Route path="/movimientos/traslados" element={<ProtectedRoute module="ALMACENES"><LogisticaListView key="traslado" kind="traslado"/></ProtectedRoute>} />
                       <Route path="/movimientos/devoluciones" element={<ProtectedRoute module="ALMACENES"><LogisticaListView key="devolucion" kind="devolucion"/></ProtectedRoute>} />
+                      <Route path={movementCreationPaths.gre} element={<NuevaGreView/>} />
+                      <Route path={movementCreationPaths.traslado} element={<ProtectedRoute module="ALMACENES"><TrasladoForm/></ProtectedRoute>} />
+                      <Route path={movementCreationPaths.devolucion} element={<ProtectedRoute module="ALMACENES"><DevolucionForm/></ProtectedRoute>} />
                       <Route path="/movimientos/ajustes" element={<ProtectedRoute module="ALMACENES"><KardexView key="ajustes" ajustes/></ProtectedRoute>} />
                       <Route path="/reportes/almacenes" element={<ProtectedRoute module="ALMACENES"><AlmacenesReporteView/></ProtectedRoute>} />
                       <Route path="/reportes/stock" element={<ProtectedRoute module="ALMACENES"><StockView/></ProtectedRoute>} />
                       <Route path="/reportes/kardex" element={<ProtectedRoute module="ALMACENES"><KardexView key="kardex"/></ProtectedRoute>} />
                       <Route path="/productos" element={<ProtectedRoute module="PRODUCTOS"><ProductosView /></ProtectedRoute>} />
-                      <Route path="/productos/:id" element={<ProtectedRoute module="PRODUCTOS"><ProductoDetalleView /></ProtectedRoute>} />
+                      <Route path="/productos/:id" element={<ProtectedRoute module="PRODUCTOS"><ProductosView /></ProtectedRoute>} />
                       <Route path="/configuracion/categorias" element={<ProtectedRoute module="PRODUCTOS"><MaestroCatalogoView key="categoria" /></ProtectedRoute>} />
                       <Route path="/configuracion/unidades" element={<ProtectedRoute module="PRODUCTOS"><MaestroCatalogoView key="unidad" unidad /></ProtectedRoute>} />
                       <Route path="/clientes" element={<ProtectedRoute module="VENTAS"><ClientesView /></ProtectedRoute>} />
@@ -140,7 +141,17 @@ export function App() {
               }
             />
           </Routes>
-        </BrowserRouter>
+  );
+}
+
+// El enrutador de datos permite confirmar la salida de formularios con cambios.
+const router = createBrowserRouter([{ path: '/*', element: <AppRoutes/> }]);
+
+export function App() {
+  return (
+    <AuthProvider>
+      <ToastProvider>
+        <RouterProvider router={router}/>
       </ToastProvider>
     </AuthProvider>
   );

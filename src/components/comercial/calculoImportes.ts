@@ -1,42 +1,73 @@
-export function decimal(value: string, scale: number): bigint | null {
+import { esAfectacionIgv, porcentajeIgv } from './afectacionIgv.ts';
+import type { ImportesLineaRequest } from '../../types/comercial';
+
+function decimal(value: string, scale: number, digits: number): bigint | null {
   if (!/^\d+(\.\d+)?$/.test(value)) return null;
 
   const [integer, fraction = ''] = value.split('.');
-  if (fraction.length > scale || integer.length > 15) return null;
+  const significantInteger = integer.replace(/^0+/, '');
+  if (fraction.length > scale || significantInteger.length > digits) return null;
 
-  return BigInt(integer) * 10n ** BigInt(scale) + BigInt(fraction.padEnd(scale, '0') || '0');
+  return BigInt(significantInteger || '0') * 10n ** BigInt(scale)
+    + BigInt(fraction.padEnd(scale, '0'));
 }
+
+export const parseQuantity = (value: string) => decimal(value, 3, 15);
+export const parseUnitPrice = (value: string) => decimal(value, 4, 14);
+export const parseDiscount = (value: string) => decimal(value, 2, 16);
 
 const round = (value: bigint, divisor: bigint) => (value + divisor / 2n) / divisor;
 
-// Redondea los importes por línea, igual que CalculoImportesService.
-export function calculateTotals(
-  items: { cantidad: string; precioUnitario: string; descuento: string }[],
-  tax: string,
-  charges: string,
-) {
-  let subtotal = 0n;
-  let descuentos = 0n;
-  let igv = 0n;
+export interface NetTotals {
+  subtotal: bigint;
+  descuentos: bigint;
+  total: bigint;
+}
 
+export interface TaxTotals extends NetTotals {
+  igv: bigint;
+}
+
+export function calculateNetLine(item: ImportesLineaRequest): NetTotals | null {
+  const quantity = parseQuantity(item.cantidad);
+  const price = parseUnitPrice(item.precioUnitario);
+  const discount = item.descuento === null ? 0n : parseDiscount(item.descuento);
+  if (quantity === null || quantity <= 0n || price === null || discount === null) return null;
+
+  const bruto = round(quantity * price, 100000n);
+  if (discount > bruto) return null;
+
+  return { subtotal: bruto, descuentos: discount, total: bruto - discount };
+}
+
+export function calculateNetTotals(items: readonly ImportesLineaRequest[]): NetTotals | null {
+  const totals = { subtotal: 0n, descuentos: 0n, total: 0n };
   for (const item of items) {
-    const quantity = decimal(item.cantidad, 3);
-    const price = decimal(item.precioUnitario, 4);
-    const discount = decimal(item.descuento, 2);
-    if (quantity === null || quantity <= 0n || price === null || discount === null) return null;
+    const line = calculateNetLine(item);
+    if (!line) return null;
 
-    const bruto = round(quantity * price, 100000n);
-    if (discount > bruto) return null;
-
-    subtotal += bruto;
-    descuentos += discount;
-    igv += tax === '0.18' ? round((bruto - discount) * 18n, 100n) : 0n;
+    totals.subtotal += line.subtotal;
+    totals.descuentos += line.descuentos;
+    totals.total += line.total;
   }
+  return totals;
+}
 
-  const otrosCargos = decimal(charges, 2);
-  if (otrosCargos === null) return null;
+export function calculateTaxTotals(
+  items: readonly (ImportesLineaRequest & { tipoAfectacionIgv: unknown })[],
+): TaxTotals | null {
+  const totals = { subtotal: 0n, descuentos: 0n, igv: 0n, total: 0n };
+  for (const item of items) {
+    const line = calculateNetLine(item);
+    if (!line || !esAfectacionIgv(item.tipoAfectacionIgv)) return null;
 
-  return { subtotal, descuentos, igv, otrosCargos, total: subtotal - descuentos + igv + otrosCargos };
+    const igv = round(line.total * porcentajeIgv(item.tipoAfectacionIgv), 100n);
+    totals.subtotal += line.subtotal;
+    totals.descuentos += line.descuentos;
+    totals.igv += igv;
+    totals.total += line.total + igv;
+  }
+  return totals;
 }
 
 export const money = (amount: bigint) =>

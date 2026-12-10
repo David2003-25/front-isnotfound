@@ -1,13 +1,233 @@
-import {useAuth} from '../../context/AuthContext';
-import {useState} from 'react';
-import {useNavigate} from 'react-router-dom';
-import {PageContainer} from '../../components/layout/PageContainer';import {Stepper} from '../../components/comercial/Stepper';import {ProductSelector} from '../../components/comercial/ProductSelector';import {DocumentTotals} from '../../components/comercial/DocumentTotals';import {calculateTotals} from '../../components/comercial/calculoImportes';import {DataTable} from '../../components/data/DataTable';import {Input} from '../../components/ui/Input';import {Select} from '../../components/ui/Select';import {Button} from '../../components/ui/Button';import {Alert} from '../../components/ui/Alert';import {QueryState} from '../../components/ui/QueryState';import {ConfirmDialog} from '../../components/ui/ConfirmDialog';import {useResource} from '../../hooks/useResource';import {useToast} from '../../hooks/useToast';import {ventasService,type TipoVenta} from '../../services/ventasService';import type {Cliente,DocumentoVenta,ItemVenta} from '../../types/ventas';import type {Producto} from '../../types/catalogo';
-export const options=<T extends {id:string},>(rows:T[],label:(x:T)=>string)=>[{value:'',label:'Seleccionar'},...rows.map(x=>({value:x.id,label:label(x)}))];
-export const afecciones=[{value:'10',label:'Gravado (18%)'},{value:'20',label:'Exonerado'},{value:'30',label:'Inafecto'}];
-const normalize=(s:string)=>['10','GRAVADO'].includes(s)?'10':['20','EXONERADO'].includes(s)?'20':'30';
-export function VentaForm({tipo,origin}:{tipo:TipoVenta;origin?:DocumentoVenta}){const venta=tipo==='venta',base=venta?'/ventas':'/proformas',steps=['Datos generales','Productos','Resumen'];const nav=useNavigate(),toast=useToast();const {usuario}=useAuth();const sucursal=usuario?.sucursalId??'';const [step,S]=useState(0),[cliente,C]=useState(origin?.clienteId??''),[moneda,M]=useState(origin?.moneda??'PEN'),[pago,P]=useState('CONTADO'),[venc,V]=useState(''),[obs,O]=useState(''),[cargos,G]=useState(String(origin?.otrosCargos??0)),[items,I]=useState<ItemVenta[]>(origin?.detalles.map(d=>({productoId:d.productoId,nombre:d.productoNombre,codigo:d.productoCodigo,unidad:d.unidadBase,cantidad:String(d.cantidad),precioUnitario:String(d.precioUnitario),descuento:String(d.descuento),tipoAfeccion:normalize(d.tipoAfeccion)}))??[]),[picker,K]=useState(false),[confirm,Q]=useState(false),[busy,U]=useState(false),[error,E]=useState('');
-const clients=useResource<Cliente[]>('/api/cliente/listarActivos'),products=useResource<Producto[]>('/api/producto/listarActivos');
-const ps=products.data??[];const zero=calculateTotals(items,'0',cargos);const taxed=calculateTotals(items.filter(i=>i.tipoAfeccion==='10'),'0.18','0');const totals=zero&&taxed?{...zero,igv:taxed.igv,total:zero.total+taxed.igv}:null;const general=!!cliente&&(clients.data??[]).some(x=>x.id===cliente)&&!!sucursal;const goodItems=!!totals&&items.length>0&&!products.loading&&!products.error&&items.every(i=>ps.some(p=>p.id===i.productoId&&(!venta||Number(i.cantidad)<=p.stockDisponible)));const valid=step===0?general:step===1?goodItems:general&&goodItems;
-const patch=(id:string,k:keyof ItemVenta,value:string)=>I(old=>old.map(x=>x.productoId===id?{...x,[k]:value}:x));
-async function save(){if(busy||!general||!goodItems)return;U(true);E('');try{const common={clienteId:cliente,moneda,otrosCargos:cargos,items:items.map(({productoId,cantidad,precioUnitario,descuento,tipoAfeccion})=>({productoId,cantidad,precioUnitario,descuento,tipoAfeccion}))};const r=await ventasService.registrar(tipo,venta?{...common,formaPago:pago,proformaId:origin?.id??null}:{...common,fechaVencimiento:venc||null,observaciones:obs||null});toast.success('Operación registrada.');nav(`${base}/${r.id}`,{replace:true})}catch(e){E(e instanceof Error?e.message:'No se pudo registrar.');Q(false)}finally{U(false)}}
-return <PageContainer wizard header={<><Stepper steps={steps} step={step} onChange={S}/></>}><div className="erp-step-wrapper">{error&&<Alert type="error" message={error}/>}<fieldset disabled={busy} className="erp-step-fieldset"><div className="erp-step-content">{step===0?<div className="rounded-xl border bg-white p-4 grid grid-cols-2 gap-3"><div className="col-span-2"><QueryState {...clients}/><Select label="Cliente" disabled={!!origin} value={cliente} options={options(clients.data??[],x=>`${x.ruc} — ${x.razonSocial}`)} onChange={e=>C(e.target.value)}/></div><Select label="Moneda" value={moneda} options={[{value:'PEN',label:'Soles'},{value:'USD',label:'Dólares'}]} onChange={e=>M(e.target.value)}/>{venta?<Select label="Forma de pago" value={pago} options={[{value:'CONTADO',label:'Contado'},{value:'CREDITO',label:'Crédito'}]} onChange={e=>P(e.target.value)}/>:<><Input label="Vencimiento" type="date" value={venc} onChange={e=>V(e.target.value)}/><div className="col-span-2"><Input label="Observaciones" value={obs} onChange={e=>O(e.target.value)}/></div></>}</div>:step===1?<><QueryState {...products}/><Button size="sm" onClick={()=>K(true)}>Agregar producto</Button><DataTable rows={items.map(x=>({...x,id:x.productoId}))} columns={[{key:'p',label:'Producto',render:x=><div>{x.nombre}<p className="text-xs text-slate-500">{x.unidad} · Disponible: {ps.find(p=>p.id===x.productoId)?.stockDisponible??'—'}</p></div>},...(['cantidad','precioUnitario','descuento'] as const).map((k,i)=>({key:k,label:['Cantidad','Precio unit.','Descuento'][i],render:(x:ItemVenta)=><Input type="number" min="0" step={k==='cantidad'?'0.001':k==='precioUnitario'?'0.0001':'0.01'} value={x[k]} onChange={e=>patch(x.productoId,k,e.target.value)}/>})),{key:'igv',label:'Afectación',render:x=><Select value={x.tipoAfeccion} options={afecciones} onChange={e=>patch(x.productoId,'tipoAfeccion',e.target.value)}/>},{key:'remove',label:'',render:x=><Button size="sm" variant="ghost" onClick={()=>I(old=>old.filter(i=>i.productoId!==x.productoId))}>Quitar</Button>}]}/><Input label="Otros cargos" type="number" min="0" step="0.01" value={cargos} onChange={e=>G(e.target.value)}/><DocumentTotals totals={totals} moneda={moneda}/>{venta&&items.some(i=>Number(i.cantidad)>(ps.find(p=>p.id===i.productoId)?.stockDisponible??0))&&<Alert type="error" message="Stock disponible insuficiente."/>}</>:<div className="rounded-xl border bg-white p-4 space-y-3"><p>Cliente: {clients.data?.find(x=>x.id===cliente)?.razonSocial}</p><p>La numeración se asignará automáticamente al registrar.</p><p>Moneda: {moneda}{venta?` · ${pago}`:''}</p><DataTable rows={items.map(x=>({...x,id:x.productoId}))} columns={[{key:'p',label:'Producto',render:x=>x.nombre},{key:'q',label:'Cantidad',render:x=>x.cantidad},{key:'price',label:'Precio',render:x=>x.precioUnitario},{key:'d',label:'Descuento',render:x=>x.descuento}]}/><DocumentTotals totals={totals} moneda={moneda}/><p className="text-xs text-slate-600">{venta?'Se reservarán existencias y se emitirá la factura simulada.':'La proforma no reserva existencias.'}</p></div>}</div><div className="erp-step-actions flex justify-between py-2"><Button variant="outline" onClick={()=>step===0?nav(base):S(step-1)}>{step===0?'Cancelar':'Anterior'}</Button><Button disabled={!valid||busy} onClick={()=>step===steps.length-1?Q(true):S(step+1)}>{step===steps.length-1?'Registrar':'Siguiente'}</Button></div></fieldset></div>{picker&&<ProductSelector options={ps.filter(p=>!items.some(i=>i.productoId===p.id)).map(p=>({id:p.id,name:p.nombre,code:p.codigoProducto,unit:p.unidadMedidaNombre}))} onClose={()=>K(false)} onSelect={id=>{const p=ps.find(x=>x.id===id);if(p)I(old=>[...old,{productoId:p.id,nombre:p.nombre,codigo:p.codigoProducto,unidad:p.unidadMedidaNombre,cantidad:'1',precioUnitario:String(p.precioUnitarioVenta??0),descuento:'0',tipoAfeccion:'10'}]);K(false)}}/>}<ConfirmDialog isOpen={confirm} onClose={()=>{if(!busy)Q(false)}} onConfirm={save} title="Confirmar registro" message="¿Registrar definitivamente esta operación?" isLoading={busy}/></PageContainer>}
+import { useEffect, useRef, useState } from 'react';
+import { Plus } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { DocumentInput, DocumentSelect } from '../../components/comercial/DocumentField';
+import { DocumentItemsTable } from '../../components/comercial/DocumentItemsTable';
+import { DocumentLayout, DocumentSection } from '../../components/comercial/DocumentLayout';
+import { DocumentFormActions, DocumentTotals } from '../../components/comercial/DocumentTotals';
+import { ProductSelector } from '../../components/comercial/ProductSelector';
+import { etiquetaAfectacionIgv } from '../../components/comercial/afectacionIgv';
+import { calculateTaxTotals } from '../../components/comercial/calculoImportes';
+import { importeDocumento, opcionesMoneda } from '../../components/comercial/formatoDocumento';
+import { DetailField } from '../../components/data/DetailField';
+import { DiscardChangesDialog } from '../../components/forms/DiscardChangesDialog';
+import { PageContainer } from '../../components/layout/PageContainer';
+import { Alert } from '../../components/ui/Alert';
+import { Button } from '../../components/ui/Button';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { QueryState } from '../../components/ui/QueryState';
+import { useAuth } from '../../context/AuthContext';
+import { useFormNavigationGuard } from '../../hooks/useFormNavigationGuard';
+import { useResource } from '../../hooks/useResource';
+import { catalogoService, productosActivosUrl } from '../../services/catalogoService';
+import { ventasService, type TipoVenta } from '../../services/ventasService';
+import type { Producto } from '../../types/catalogo';
+import type { Moneda } from '../../types/comercial';
+import type { Cliente, DocumentoVenta, FormaPago, ItemVenta, ProformaResponse } from '../../types/ventas';
+import { esCatalogoVenta, productoSinStock, resolveCatalogoVenta } from './catalogoVenta';
+import { options } from './opciones';
+import { proformaRegistradaValida, ventaRegistradaValida } from './registroComercial';
+
+const formasPago = [{ value: 'CONTADO', label: 'Contado' }, { value: 'CREDITO', label: 'Crédito' }];
+
+function itemsFromProforma(origin?: ProformaResponse): ItemVenta[] {
+  return origin?.detalles.map(d => ({
+    id: d.id, productoId: d.productoId, nombre: d.productoNombre, unidad: d.unidadBase,
+    cantidad: String(d.cantidad), precioUnitario: String(d.precioUnitario), descuento: String(d.descuento),
+  })) ?? [];
+}
+
+export function VentaForm({ tipo, origin, onRegistered }: {
+  tipo: TipoVenta;
+  origin?: ProformaResponse;
+  onRegistered: (document: DocumentoVenta) => void;
+}) {
+  const venta = tipo === 'venta';
+  const base = venta ? '/ventas' : '/proformas';
+  const nav = useNavigate();
+  const { usuario } = useAuth();
+  const saving = useRef(false);
+  const [cliente, setCliente] = useState(origin?.clienteId ?? '');
+  const [moneda, setMoneda] = useState<Moneda>(origin?.moneda ?? 'PEN');
+  const [pago, setPago] = useState<FormaPago>('CONTADO');
+  const [venc, setVenc] = useState('');
+  const [obs, setObs] = useState('');
+  const [items, setItems] = useState(() => itemsFromProforma(origin));
+  const [picker, setPicker] = useState(false);
+  const [pendingSelection, setPendingSelection] = useState(false);
+  const [confirmation, setConfirmation] = useState<'save' | 'discard' | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [checkedCatalog, setCheckedCatalog] = useState<Producto[] | null>(null);
+  const [refreshError, setRefreshError] = useState('');
+
+  const clients = useResource<Cliente[]>('/api/cliente/listarActivos');
+  const products = useResource<Producto[]>(productosActivosUrl);
+  const catalogError = products.error || refreshError;
+  const fetchedProducts = checkedCatalog ?? products.data;
+  const catalog = !products.loading && !catalogError && esCatalogoVenta(fetchedProducts) ? fetchedProducts : null;
+  const catalogIssue = !products.loading && !catalog ? catalogError || 'El catálogo de productos no está disponible.' : '';
+  const snapshot = origin?.detalles ?? [];
+  const resolved = resolveCatalogoVenta(items, catalog, snapshot);
+  const totals = resolved.lines ? calculateTaxTotals(resolved.lines) : null;
+  const stockIssue = venta && resolved.lines ? productoSinStock(resolved.lines) : undefined;
+  const selectedClient = clients.data?.find(x => x.id === cliente);
+  const general = !clients.loading && !clients.error && !!selectedClient && !!usuario?.sucursalId;
+  const ready = general && !!totals && items.length > 0 && !stockIssue;
+  const dirty = cliente !== (origin?.clienteId ?? '') || moneda !== (origin?.moneda ?? 'PEN') || pago !== 'CONTADO'
+    || !!venc || !!obs || JSON.stringify(items) !== JSON.stringify(itemsFromProforma(origin));
+  const { blocked, keepEditing, discardAndLeave, allowNavigation } = useFormNavigationGuard(dirty || (picker && !!catalog && pendingSelection), saving);
+  const clientOptions = options(clients.data ?? [], x => `${x.ruc} — ${x.razonSocial}`);
+  if (origin && !selectedClient) clientOptions.push({ value: origin.clienteId, label: origin.clienteRazonSocial });
+
+  useEffect(() => {
+    if (busy && blocked) keepEditing();
+  }, [busy, blocked, keepEditing]);
+
+  function reloadCatalog() {
+    setCheckedCatalog(null);
+    setRefreshError('');
+    setError('');
+    products.reload();
+  }
+
+  function addProducts(ids: string[]) {
+    if (!catalog) return;
+    setItems(old => {
+      const next = [...old];
+      for (const id of ids) {
+        const product = catalog.find(p => p.id === id);
+        if (!product || next.some(i => i.productoId === id)) continue;
+        next.push({
+          id: product.id, productoId: product.id, nombre: product.nombre, unidad: product.unidadMedidaNombre,
+          cantidad: '1', precioUnitario: String(product.precioUnitarioVenta ?? 0), descuento: '0',
+        });
+      }
+      return next;
+    });
+    setPicker(false);
+  }
+
+  function cancel() {
+    if (saving.current) return;
+    if (dirty) setConfirmation('discard');
+    else nav(base);
+  }
+
+  async function save() {
+    const previewLines = resolved.lines;
+    if (saving.current || blocked || !ready || !previewLines) return;
+    saving.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      let currentCatalog: Producto[];
+      try {
+        currentCatalog = await catalogoService.listarProductosActivos();
+        if (!esCatalogoVenta(currentCatalog)) throw new Error('La respuesta del catálogo es inválida.');
+      } catch (e) {
+        setRefreshError(e instanceof Error ? e.message : 'No se pudo cargar el catálogo.');
+        return;
+      }
+      setCheckedCatalog(currentCatalog);
+      const current = resolveCatalogoVenta(items, currentCatalog, snapshot);
+      if (!current.lines) return;
+
+      if (current.lines.some((line, index) => line.tipoAfectacionIgv !== previewLines[index].tipoAfectacionIgv)) {
+        setError('Cambió la afectación tributaria de un producto. Revisa los importes actualizados antes de confirmar.');
+        return;
+      }
+      if (venta && productoSinStock(current.lines)) return;
+
+      const common = { clienteId: cliente, moneda, items };
+      if (venta) {
+        const result = await ventasService.registrarVenta({ ...common, formaPago: pago, proformaId: origin?.id ?? null });
+        if (!ventaRegistradaValida(result)) throw new Error('La respuesta de venta es inválida. Revisa el listado para confirmar si se registró.');
+        allowNavigation(() => onRegistered(result));
+      } else {
+        const result = await ventasService.crearProforma({ ...common, fechaVencimiento: venc || null, observaciones: obs || null });
+        if (!proformaRegistradaValida(result)) throw new Error('La respuesta de proforma es inválida. Revisa el listado para confirmar si se registró.');
+        allowNavigation(() => onRegistered(result));
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo registrar.');
+    } finally {
+      setConfirmation(null);
+      saving.current = false;
+      setBusy(false);
+    }
+  }
+
+  const lineAmounts = new Map(resolved.lines?.map(line => [line.id, calculateTaxTotals([line])?.total ?? null]));
+  const rows = items.map(item => {
+    const product = catalog?.find(p => p.id === item.productoId);
+    return {
+      ...item,
+      description: <>
+        <p>{product?.codigoProducto ? `${product.codigoProducto} · ` : ''}{item.unidad}</p>
+        {product && <p>{etiquetaAfectacionIgv(product.tipoAfectacionIgv)}</p>}
+        {venta && product && <p>Disponible: {product.stockDisponible ?? '—'}</p>}
+      </>,
+      total: lineAmounts.get(item.id) ?? null,
+    };
+  });
+
+  return <PageContainer header={null} scrollable={false}>
+    {error && <Alert type="error" message={error}/>}
+    <DocumentLayout summary={<DocumentTotals title={venta ? 'Resumen de venta' : 'Resumen de proforma'} moneda={moneda}
+      subtotal={totals?.subtotal ?? null} descuento={totals?.descuentos ?? null} igv={totals?.igv ?? null} total={totals?.total ?? null}>
+      <DocumentFormActions ready={ready} busy={busy} onContinue={() => setConfirmation('save')} onCancel={cancel}/>
+    </DocumentTotals>}>
+      <fieldset disabled={busy} className="min-w-0 space-y-4">
+        <DocumentSection title="Datos generales">
+          <QueryState {...clients}/>
+          <div className="grid gap-4 @min-[480px]:grid-cols-[2fr_1fr_1fr]">
+            <DocumentSelect label="Cliente" disabled={!!origin} value={cliente}
+              options={clientOptions} onChange={e => setCliente(e.target.value)}/>
+            {venta ? <DocumentSelect label="Forma de pago" value={pago} options={formasPago}
+              onChange={e => { if (e.target.value === 'CONTADO' || e.target.value === 'CREDITO') setPago(e.target.value); }}/>
+              : <DocumentInput label="Vencimiento" type="date" value={venc} onChange={e => setVenc(e.target.value)}/>}
+            <DocumentSelect label="Moneda" value={moneda} options={opcionesMoneda}
+              onChange={e => { if (e.target.value === 'PEN' || e.target.value === 'USD') setMoneda(e.target.value); }}/>
+          </div>
+          {!venta && <DocumentInput label="Observaciones (opcional)" value={obs} onChange={e => setObs(e.target.value)}/>}
+          {origin && <DetailField label="Proforma de origen" value={origin.numeroCompleto}/>}
+          {origin && !selectedClient && !clients.loading && !clients.error &&
+            <Alert type="error" message="El cliente de la proforma no está disponible en el catálogo de clientes activos."/>}
+          {!usuario?.sucursalId && <Alert type="warning" message="Debes tener una sucursal asignada para registrar la operación."/>}
+        </DocumentSection>
+
+        <DocumentSection title="Productos" action={<Button type="button" size="sm" disabled={!catalog} onClick={() => setPicker(true)}>
+          <Plus size={15}/>Agregar productos
+        </Button>}>
+          <QueryState loading={products.loading} error={catalogIssue} reload={reloadCatalog}/>
+          {catalog && resolved.error && <div className="space-y-2">
+            <Alert type="error" message={resolved.error}/>
+            <Button type="button" size="sm" variant="outline" onClick={reloadCatalog}>Volver a cargar catálogo</Button>
+          </div>}
+          {stockIssue && <Alert type="error" message={`Stock disponible insuficiente para ${stockIssue}.`}/>}
+          {resolved.lines && !totals && <p className="text-xs text-rose-600">Revisa cantidades, precios y descuentos.</p>}
+          <DocumentItemsTable rows={rows} moneda={moneda} includeTax empty="Aún no has agregado productos."
+            onChange={(id, field, value) => setItems(old => old.map(item => item.id === id ? { ...item, [field]: value } : item))}
+            onRemove={id => setItems(old => old.filter(item => item.id !== id))}/>
+        </DocumentSection>
+      </fieldset>
+    </DocumentLayout>
+
+    <ProductSelector isOpen={picker && !!catalog} options={(catalog ?? []).filter(p => !items.some(i => i.productoId === p.id))
+      .map(p => ({ id: p.id, name: p.nombre, code: p.codigoProducto, unit: p.unidadMedidaNombre, photo: p.fotoUrl }))}
+      onClose={() => setPicker(false)} onSelect={addProducts} onPendingSelectionChange={setPendingSelection}/>
+    <ConfirmDialog isOpen={confirmation === 'save'} onClose={() => { if (!saving.current) setConfirmation(null); }} onConfirm={save}
+      title={venta ? 'Confirmar venta' : 'Confirmar proforma'}
+      message={`${importeDocumento(totals?.total ?? null, moneda)}. ${venta
+        ? 'Se reservarán existencias y se emitirá una factura simulada, sin validez tributaria.'
+        : 'Se registrará la proforma sin reservar existencias.'}`}
+      confirmText={venta ? 'Registrar venta' : 'Registrar proforma'} cancelText="Volver" isLoading={busy}/>
+    <DiscardChangesDialog isOpen={!busy && (confirmation === 'discard' || blocked)}
+      onClose={() => { if (blocked) keepEditing(); if (confirmation === 'discard') setConfirmation(null); }}
+      onDiscard={() => {
+        if (blocked) discardAndLeave();
+        else allowNavigation(() => { void nav(base); });
+      }}/>
+  </PageContainer>;
+}

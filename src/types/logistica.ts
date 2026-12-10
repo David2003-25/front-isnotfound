@@ -4,4 +4,5 @@ export interface Traslado {id:string;numeroCompleto:string;almacenOrigenCodigo:s
 export interface Devolucion {id:string;numeroCompleto:string;ventaId:string;almacenCodigo:string;fechaRegistro:string;motivo:string;observaciones:string|null;estadoEvaluacion:string;detalles:DetalleLogistica[]}
 export interface Kardex {id:string;almacenId:string;almacenCodigo:string;productoId:string;productoNombre:string;usuarioNombre:string;fechaMovimiento:string;tipo:string;origenTipo:string;documentoOrigenId:string;stockInicial:number;cantidad:number;stockResultante:number;descripcion:string}
 export interface StockLocal {id:string;almacenId:string;almacenCodigo:string;productoId:string;productoCodigo:string;productoNombre:string;stockFisico:number;stockRevision:number}
-export interface VentaLogistica {id:string;numeroCompleto:string;clienteRazonSocial:string;detalles:{detalleVentaId:string;productoId:string;nombreProducto:string;unidadBase:string;pendiente:number;devolvible:number}[]}
+export interface DetalleVentaLogistica {detalleVentaId:string;productoId:string;codigoProducto:string;nombreProducto:string;unidadBase:string;pendiente:number;devolvible:number}
+export interface VentaLogistica {id:string;numeroCompleto:string;clienteRazonSocial:string;clienteDireccion:string|null;clienteUbigeo:string|null;detalles:DetalleVentaLogistica[]}

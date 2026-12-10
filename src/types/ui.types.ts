@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info';
 
@@ -18,8 +18,13 @@ export interface DialogProps {
   title?: string;
   description?: string;
   children?: ReactNode;
-  maxWidth?: 'sm' | 'md' | 'lg' | 'xl';
+  maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '3xl';
+  compact?: boolean;
   flushBody?: boolean;
+  closeDisabled?: boolean;
+  initialFocus?: RefObject<HTMLElement | null>;
+  labelledBy?: string;
+  describedBy?: string;
 }
 
 export interface ConfirmDialogProps {

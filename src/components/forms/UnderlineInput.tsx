@@ -1,6 +1,6 @@
-import { useId, type InputHTMLAttributes } from 'react';
+import { useId, type ComponentPropsWithRef } from 'react';
 
-interface UnderlineInputProps extends InputHTMLAttributes<HTMLInputElement> {
+interface UnderlineInputProps extends ComponentPropsWithRef<'input'> {
   label?: string;
   counter?: number;
 }

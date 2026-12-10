@@ -19,10 +19,12 @@ import { ImagePlaceholder } from '../../components/ui/ImagePlaceholder';
 import { DocumentSelect } from '../../components/comercial/DocumentField';
 import { calculateNetLine, calculateNetTotals, money } from '../../components/comercial/calculoImportes';
 import { opcionesMoneda } from '../../components/comercial/formatoDocumento';
+import { DatePicker } from '../../components/forms/DatePicker';
+import { useDiaLima } from '../../hooks/useDiaLima';
+import { fechaEnRango, fechaVisible, hoyLima } from '../../utils/fechas';
 
 const scrollbar = '[scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-thumb:hover]:bg-slate-400';
 const field = 'w-full rounded-none border-0 border-b border-slate-300 bg-transparent px-0 py-2.5 text-[13px] text-slate-900 outline-none focus:border-[#004AC6] disabled:opacity-60';
-const label = 'block text-xs font-medium text-slate-700';
 
 export function PedidoNuevoView() {
   const nav = useNavigate();
@@ -33,9 +35,10 @@ export function PedidoNuevoView() {
   const [provider, setProvider] = useState('');
   const [moneda, setMoneda] = useState<Moneda>('PEN');
   const [fecha, setFecha] = useState('');
-  const hoy = new Date();
-  const fechaMinima = [hoy.getFullYear(), String(hoy.getMonth() + 1).padStart(2, '0'), String(hoy.getDate()).padStart(2, '0')].join('-');
-  const fechaValida = !fecha || fecha >= fechaMinima;
+  const [fechaInvalida, setFechaInvalida] = useState(false);
+  const [fechaMinima, actualizarDia] = useDiaLima();
+  const fechaPasada = !!fecha && !fechaEnRango(fecha, { min: fechaMinima });
+  const fechaValida = !fechaInvalida && !fechaPasada;
   const [items, setItems] = useState<ItemComercial[]>([]);
   const [query, setQuery] = useState('');
   const picker = useRef<HTMLDialogElement>(null);
@@ -55,7 +58,7 @@ export function PedidoNuevoView() {
   const readyGeneral = !!provider && !suppliers.loading && !suppliers.error && (suppliers.data ?? []).some(p => p.id === provider) && !!usuario?.sucursalId;
   const readyItems = items.length > 0 && !!totals && !associations.loading && !associations.error && !products.loading && !products.error && items.every(i => available.some(a => a.id === i.productoProveedorId));
   const valid = readyGeneral && readyItems && fechaValida;
-  const dirty = !!provider || !!fecha || moneda !== 'PEN' || items.length > 0;
+  const dirty = !!provider || !!fecha || fechaInvalida || moneda !== 'PEN' || items.length > 0;
   const { blocked, keepEditing, discardAndLeave, allowNavigation } = useFormNavigationGuard(dirty, saving);
   const selected = new Set(items.map(i => i.productoProveedorId));
   const candidates = available.filter(a => `${a.productoCodigo} ${a.productoNombre}`.toLowerCase().includes(query.trim().toLowerCase()));
@@ -64,7 +67,7 @@ export function PedidoNuevoView() {
   const supplierName = suppliers.data?.find(p => p.id === provider)?.razonSocial;
   const photo = (id: string) => products.data?.find(p => p.id === id)?.fotoUrl;
   const canPick = !products.loading && !associations.loading && !products.error && !associations.error;
-  const dateLabel = fecha ? fecha.split('-').reverse().join('/') : 'No especificada';
+  const dateLabel = fechaVisible(fecha) || 'No especificada';
 
   useEffect(() => {
     const el = picker.current;
@@ -118,7 +121,13 @@ export function PedidoNuevoView() {
     if (items.length) setChange({kind,value}); else applyChange(kind,value);
   }
   async function submit() {
-    if (saving.current || blocked || !valid) return;
+    if (saving.current || blocked || !readyGeneral || !readyItems) return;
+    const now = new Date();
+    actualizarDia(now);
+    if (fechaInvalida || (fecha && !fechaEnRango(fecha, { min: hoyLima(now) }))) {
+      setConfirmation(null);
+      return;
+    }
     saving.current = true;
     setBusy(true); setError('');
     try {
@@ -145,7 +154,9 @@ export function PedidoNuevoView() {
               <DocumentSelect id={`${uid}-provider`} label="Proveedor" required searchable value={provider}
                 onChange={e => requestChange('provider', e.target.value)}
                 options={[{ value: '', label: 'Seleccionar proveedor' }, ...(suppliers.data ?? []).map(p => ({ value: p.id, label: p.razonSocial }))]}/>
-              <div><label className={label} htmlFor={`${uid}-date`}>Fecha estimada de llegada</label><input id={`${uid}-date`} type="date" className={field} min={fechaMinima} value={fecha} onChange={e=>setFecha(e.target.value)}/>{!fechaValida && <p className="mt-1 text-xs text-rose-600">La fecha no puede ser anterior a hoy.</p>}</div>
+              <DatePicker id={`${uid}-date`} label="Fecha estimada de llegada" className="!h-10" min={fechaMinima}
+                value={fecha} onValueChange={setFecha} onInvalidChange={setFechaInvalida}
+                error={fechaPasada ? 'La fecha no puede ser anterior a hoy.' : undefined}/>
               <DocumentSelect id={`${uid}-currency`} label="Moneda" required value={moneda}
                 onChange={e => requestChange('currency', e.target.value)}
                 options={opcionesMoneda}/>

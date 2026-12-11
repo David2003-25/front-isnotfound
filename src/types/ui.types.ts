@@ -18,6 +18,7 @@ export interface DialogProps {
   title?: string;
   description?: string;
   children?: ReactNode;
+  className?: string;
   maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '3xl';
   compact?: boolean;
   flushBody?: boolean;

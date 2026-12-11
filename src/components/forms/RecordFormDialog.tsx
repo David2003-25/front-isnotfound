@@ -8,11 +8,11 @@ import { useFormNavigationGuard } from '../../hooks/useFormNavigationGuard';
 import type { DialogProps } from '../../types/ui.types';
 
 export function RecordFormDialog<T>({title, description, submitText, onClose, onSave, onSaved, children, compact = false, maxWidth = 'xl', dirty,
-  guardNavigation = false, showRequiredLegend, canSubmit = true}: {
+  guardNavigation = false, showRequiredLegend, canSubmit = true, dialogClassName}: {
   title: string; description?: string; submitText?: string; onClose: () => void;
   onSave: () => Promise<T>; onSaved: (result: T) => void; children: ReactNode;
   compact?: boolean; maxWidth?: DialogProps['maxWidth']; dirty: boolean;
-  guardNavigation?: boolean; showRequiredLegend?: boolean; canSubmit?: boolean;
+  guardNavigation?: boolean; showRequiredLegend?: boolean; canSubmit?: boolean; dialogClassName?: string;
 }) {
   const saving = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -67,7 +67,7 @@ export function RecordFormDialog<T>({title, description, submitText, onClose, on
   }
 
   return <>
-    <Dialog isOpen title={title} description={description} maxWidth={maxWidth} compact={compact} flushBody
+    <Dialog isOpen title={title} description={description} maxWidth={maxWidth} compact={compact} flushBody className={dialogClassName}
       onClose={requestClose} closeDisabled={busy}>
       <form onSubmit={submit} onChange={() => { if (error) setError(''); }} className="flex min-h-0 flex-1 flex-col">
         <div className={`min-h-0 overflow-y-auto px-6 ${compact ? 'space-y-3 py-3' : 'space-y-4 py-5'}`}>

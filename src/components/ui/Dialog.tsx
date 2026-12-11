@@ -13,7 +13,7 @@ function isBackdrop({ target, currentTarget, clientX, clientY }: MouseEvent<HTML
 }
 
 export const Dialog = ({
-  isOpen, onClose, title, description, children, maxWidth = 'md', flushBody = false, compact = false,
+  isOpen, onClose, title, description, children, className = '', maxWidth = 'md', flushBody = false, compact = false,
   closeDisabled = false, initialFocus, labelledBy, describedBy,
 }: DialogProps) => {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -57,7 +57,7 @@ export const Dialog = ({
       if (backdropPressed.current && isBackdrop(event)) requestClose();
       backdropPressed.current = false;
     }}
-    className={`fixed inset-0 m-auto box-border flex max-h-[calc(100dvh-32px)] w-[calc(100%_-_32px)] ${widths[maxWidth]} flex-col overflow-hidden rounded-xl border border-slate-200 bg-white p-0 text-inherit shadow-xl backdrop:bg-black/35`}>
+    className={`fixed inset-0 m-auto box-border flex max-h-[calc(100dvh-32px)] w-[calc(100%_-_32px)] ${widths[maxWidth]} flex-col overflow-hidden rounded-xl border border-slate-200 bg-white p-0 text-inherit shadow-xl backdrop:bg-black/35 ${className}`}>
     {heading ? <header className={`flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 px-6 ${compact ? 'py-3' : 'py-4'}`}>
       <div className="min-w-0">
         {title && <h2 id={titleId} className={`${compact ? 'text-lg' : 'text-[22px]'} font-semibold tracking-[-0.5px] leading-tight text-slate-900`}>{title}</h2>}

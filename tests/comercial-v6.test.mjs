@@ -6,7 +6,7 @@ import { distributionAmounts, validDistribution } from '../src/components/comerc
 import { fechaDocumento, importeDocumento, precioDocumento } from '../src/components/comercial/formatoDocumento.ts';
 import { initialProductValues, productPayload } from '../src/features/catalogo/productoFormulario.ts';
 import { esCatalogoVenta, productoSinStock, resolveCatalogoVenta } from '../src/features/ventas/catalogoVenta.ts';
-import { notaCreditoPayload, notaDebitoPayload } from '../src/features/ventas/notaFormulario.ts';
+import { notaCreditoPayload, notaDebitoPayload, resumirAjustesNota } from '../src/features/ventas/notaFormulario.ts';
 import { accionDisponible, proformaRegistradaValida, ventaRegistradaValida } from '../src/features/ventas/registroComercial.ts';
 import { esPdfDocumento } from '../src/services/pdfDocumento.ts';
 import { compraPayload, pedidoPayload, proformaPayload, ventaPayload } from '../src/services/solicitudesComerciales.ts';
@@ -328,4 +328,55 @@ test('crédito monetario usa monto de ajuste y anulación usa detalles vacíos',
   });
   assert.throws(() => notaDebitoPayload({ ...nota, valores: {} }), /al menos un detalle/);
   assert.throws(() => notaDebitoPayload({ ...nota, valores: { 'detalle-factura-1': '0.001' } }), /monto de ajuste/);
+});
+
+test('corrección de precio calcula el IGV histórico y acumula los ajustes al editar', () => {
+  const detalles = ['10', '20', '30'].map(tipoAfeccion => ({ id: tipoAfeccion, tipoAfeccion }));
+  const valores = { 10: '100.00', 20: '100.00', 30: '100.00' };
+  const resumen = resumirAjustesNota(detalles, valores);
+  assert.deepEqual([...resumen.lineas.values()], [
+    { igv: 1800n, total: 11800n }, { igv: 0n, total: 10000n }, { igv: 0n, total: 10000n },
+  ]);
+  assert.equal(resumen.total, 31800n);
+
+  const editado = resumirAjustesNota(detalles, { ...valores, 10: '50.00', 30: '' });
+  assert.deepEqual(editado.lineas.get('10'), { igv: 900n, total: 5900n });
+  assert.deepEqual(editado.lineas.get('30'), { igv: 0n, total: 0n });
+  assert.equal(editado.total, 15900n);
+  assert.equal(resumirAjustesNota(detalles, {}).total, 0n);
+});
+
+test('corrección de precio acepta las denominaciones tributarias del backend', () => {
+  for (const [tipoAfeccion, igv] of [[' gravado ', 1800n], ['exonerado', 0n], ['INAFECTO', 0n], ['NO_GRAVADO', 0n]]) {
+    const { lineas } = resumirAjustesNota([{ id: 'a', tipoAfeccion }], { a: '100.00' });
+    assert.deepEqual(lineas.get('a'), { igv, total: 10000n + igv });
+  }
+});
+
+test('corrección de precio redondea HALF_UP por línea y conserva la precisión en montos grandes', () => {
+  const detalles = ['a', 'b', 'empate', 'grande'].map(id => ({ id, tipoAfeccion: '10' }));
+  const { lineas, total } = resumirAjustesNota(detalles, { a: '0.03', b: '0.03', empate: '0.25', grande: '9999999999999999.99' });
+  assert.deepEqual([...lineas.values()], [
+    { igv: 1n, total: 4n }, { igv: 1n, total: 4n }, { igv: 5n, total: 30n },
+    { igv: 180000000000000000n, total: 1179999999999999999n },
+  ]);
+  assert.equal(total, 1180000000000000037n);
+});
+
+test('corrección de precio deja el total pendiente si un ajuste o su afectación es inválido', () => {
+  for (const [valor, tipoAfeccion] of [['100.001', '10'], ['-1', '10'], ['100.00', null], ['100.00', '99']]) {
+    const { lineas, total } = resumirAjustesNota([{ id: 'a', tipoAfeccion }], { a: valor });
+    assert.equal(lineas.get('a'), null);
+    assert.equal(total, null);
+  }
+  assert.equal(resumirAjustesNota([{ id: 'a', tipoAfeccion: null }], {}).total, 0n);
+});
+
+test('crédito y débito por corrección de precio envían el ajuste sin IGV', () => {
+  const detalle = { ...nota.detalles[0], tipoAfeccion: '10' };
+  const draft = { ...nota, detalles: [detalle], valores: { [detalle.id]: '100.00' } };
+  assert.equal(resumirAjustesNota(draft.detalles, draft.valores).total, 11800n);
+  const detallesEsperados = [{ detalleFacturaId: detalle.id, montoAjuste: '100.00' }];
+  assert.deepEqual(notaCreditoPayload(draft, 'CORRECCION_PRECIO', '').detalles, detallesEsperados);
+  assert.deepEqual(notaDebitoPayload(draft).detalles, detallesEsperados);
 });

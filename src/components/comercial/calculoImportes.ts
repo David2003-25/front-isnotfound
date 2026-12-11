@@ -1,4 +1,5 @@
 import { esAfectacionIgv, porcentajeIgv } from './afectacionIgv.ts';
+import type { TipoAfectacionIgv } from '../../types/catalogo';
 import type { ImportesLineaRequest } from '../../types/comercial';
 
 function decimal(value: string, scale: number, digits: number): bigint | null {
@@ -17,6 +18,10 @@ export const parseUnitPrice = (value: string) => decimal(value, 4, 14);
 export const parseDiscount = (value: string) => decimal(value, 2, 16);
 
 const round = (value: bigint, divisor: bigint) => (value + divisor / 2n) / divisor;
+
+export function calculateLineTax(net: bigint, tipoAfectacionIgv: TipoAfectacionIgv) {
+  return round(net * porcentajeIgv(tipoAfectacionIgv), 100n);
+}
 
 export interface NetTotals {
   subtotal: bigint;
@@ -61,7 +66,7 @@ export function calculateTaxTotals(
     const line = calculateNetLine(item);
     if (!line || !esAfectacionIgv(item.tipoAfectacionIgv)) return null;
 
-    const igv = round(line.total * porcentajeIgv(item.tipoAfectacionIgv), 100n);
+    const igv = calculateLineTax(line.total, item.tipoAfectacionIgv);
     totals.subtotal += line.subtotal;
     totals.descuentos += line.descuentos;
     totals.igv += igv;

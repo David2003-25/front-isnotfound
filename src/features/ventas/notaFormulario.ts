@@ -1,5 +1,6 @@
-import { parseDiscount, parseQuantity } from '../../components/comercial/calculoImportes.ts';
-import type { MotivoNota, NotaCreditoRequest, NotaDebitoRequest } from '../../types/ventas';
+import { tipoAfectacionHistorica } from '../../components/comercial/afectacionIgv.ts';
+import { calculateLineTax, parseDiscount, parseQuantity } from '../../components/comercial/calculoImportes.ts';
+import type { Comprobante, MotivoNota, NotaCreditoRequest, NotaDebitoRequest } from '../../types/ventas';
 
 export const motivosCredito = [
   'ANULACION_OPERACION', 'CANCELACION_PARCIAL', 'DESCUENTO', 'DEVOLUCION', 'CORRECCION_PRECIO',
@@ -7,6 +8,36 @@ export const motivosCredito = [
 
 export function esMotivoCredito(value: unknown): value is MotivoNota {
   return motivosCredito.some(motivo => motivo === value);
+}
+
+export interface AjusteNota {
+  igv: bigint;
+  total: bigint;
+}
+
+function calcularAjusteNota(valor: string, tipoAfeccion: unknown): AjusteNota | null {
+  const neto = valor === '' ? 0n : parseDiscount(valor);
+  if (neto === null) return null;
+  if (neto === 0n) return { igv: 0n, total: 0n };
+
+  const afectacion = tipoAfectacionHistorica(tipoAfeccion);
+  if (!afectacion) return null;
+  const igv = calculateLineTax(neto, afectacion);
+  return { igv, total: neto + igv };
+}
+
+export function resumirAjustesNota(
+  detalles: readonly Pick<Comprobante['detalles'][number], 'id' | 'tipoAfeccion'>[],
+  valores: Readonly<Record<string, string>>,
+) {
+  const lineas = new Map<string, AjusteNota | null>();
+  let total: bigint | null = 0n;
+  for (const { id, tipoAfeccion } of detalles) {
+    const ajuste = calcularAjusteNota(valores[id] ?? '', tipoAfeccion);
+    lineas.set(id, ajuste);
+    if (total !== null) total = ajuste ? total + ajuste.total : null;
+  }
+  return { lineas, total };
 }
 
 interface NotaDraft {

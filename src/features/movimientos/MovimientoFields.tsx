@@ -28,18 +28,21 @@ export function TransportFields({ mode, onMode, values, onValues }: {
   </div>;
 }
 
-export function MovementTable({ label, headings, children }: {
+export function MovementTable({ label, headings, children, footer, className = '' }: {
   label: string;
   headings: readonly { label: string; numeric?: boolean }[];
   children: ReactNode;
+  footer?: ReactNode;
+  className?: string;
 }) {
   return <TableSurface>
-    <table className="w-full text-left text-[13px]" aria-label={label}>
+    <table className={`w-full text-left text-[13px] ${className}`} aria-label={label}>
       <thead className="bg-slate-50 text-xs text-slate-600"><tr>
         {headings.map(({ label: title, numeric }) => <th key={title} scope="col"
           className={`${numeric ? tableNumber : 'px-2 py-1.5'} font-semibold`}>{title}</th>)}
       </tr></thead>
       <tbody className="divide-y divide-slate-100 [&>tr:hover]:bg-slate-50/70">{children}</tbody>
+      {footer && <tfoot className="border-t border-slate-200 bg-slate-50">{footer}</tfoot>}
     </table>
   </TableSurface>;
 }

@@ -8,7 +8,16 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: Manrope;
+  src: url("/fonts/manrope/latin-200-800.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+}
+
 @theme {
+  --font-manrope: Manrope, "Segoe UI", sans-serif;
   --color-on-primary-fixed-variant: #003ea8;
   --color-primary-container: #2563eb;
   --color-secondary-container: #a4f1b2;

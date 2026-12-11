@@ -20,7 +20,17 @@ export const etiquetaAfectacionIgv = (value: unknown) =>
 export const codigoAfectacionIgv = (value: TipoAfectacionIgv) => afectaciones[value].codigo;
 export const porcentajeIgv = (value: TipoAfectacionIgv) => afectaciones[value].porcentaje;
 
+const tipoPorCodigo = (codigo: unknown) => opcionesAfectacionIgv.find(option => codigoAfectacionIgv(option.value) === codigo)?.value;
+
+export function tipoAfectacionHistorica(codigo: unknown): TipoAfectacionIgv | undefined {
+  if (typeof codigo !== 'string') return undefined;
+  const normalizado = codigo.trim().toUpperCase();
+  if (esAfectacionIgv(normalizado)) return normalizado;
+  if (normalizado === 'NO_GRAVADO') return 'INAFECTO';
+  return tipoPorCodigo(normalizado);
+}
+
 export function etiquetaAfeccionHistorica(codigo: unknown) {
-  const value = opcionesAfectacionIgv.find(option => codigoAfectacionIgv(option.value) === codigo);
-  return value?.label ?? `Código tributario inválido (${typeof codigo === 'string' && codigo ? codigo : 'ausente'})`;
+  const value = tipoPorCodigo(codigo);
+  return value ? afectaciones[value].etiqueta : `Código tributario inválido (${typeof codigo === 'string' && codigo ? codigo : 'ausente'})`;
 }
